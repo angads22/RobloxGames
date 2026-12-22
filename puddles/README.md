@@ -30,7 +30,9 @@ Client scripts: `PuddleCore` (main loop, the fight, catching, buying), `PuddleUI
 1. Say in your `agents/` file which script you're taking (see `CLAUDE.md` at the top of the repo).
 2. Check that Studio and git match: run `tools/studio_checks.luau` in Studio's edit mode (command bar or your Studio tool), save what it prints as a text file, then `python3 tools/check.py that_file.txt`. If something differs, find out who changed it before you overwrite anything.
 3. Change it in both places. `default.project.json` is there for Rojo, set to leave everything it doesn't know alone. Nobody has tried it yet, so look at what it wants to change before you accept.
+   Many scripts at once: `tools/studio_update.luau` compares every script in the place with a branch on GitHub, and writes them only if you set `WRITE = true`. It needs "Allow HTTP Requests" for that moment (Patty's switch). It passed against a stand-in, nobody has run it in real Studio yet.
 4. `pip install lupa` once, then `tests/all.sh` (about 5 minutes, plays the tutorial, shop, boats, diving and saving without Studio). Then a real playtest in Studio: this stand-in can't see looks, sound or real physics.
+   To try a changed script without touching `src`: `PUDDLES_OVERRIDE="PuddleWind=/some/PuddleWind.luau" tests/all.sh`.
 5. Check again as in step 2, commit, push.
 
 ## Saving
