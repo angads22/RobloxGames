@@ -44,6 +44,9 @@ local function add(list, kind, at, up, rng, sink)
 	else cf *= A((rng:NextNumber() - 0.5) * 2 * (k.tilt or 0.1), 0, (rng:NextNumber() - 0.5) * 2 * (k.tilt or 0.1)) end
 	table.insert(list, {k = k, kind = kind, cf = cf * A(0, rng:NextNumber() * 6.283, 0), at = cf.Position, s = s, lod = 0, own = rng:NextNumber() * 6.283, far = 0.86 + rng:NextNumber() * 0.28, rank = rng:NextNumber()})
 end
+local function bare(x, z) -- nothing grows in the campfire and in the cave behind the big fall
+	return (x - Map.CAMP.x) ^ 2 + (z - Map.CAMP.z) ^ 2 < 30 ^ 2 or abs(x + 46) < 20 and z > -212 and z < -156
+end
 local function free(at, r) return #workspace:GetPartBoundsInRadius(at + V(0, r * 0.6, 0), r, touch) == 0 end -- no trees through rocks and tents
 local FIRS, FLOWER = {"fir_a", "fir_a", "fir_b", "fir_c"}, {"rhodo", "bush_b", "rhodo", "bush_c"}
 local function plantTrees(cx, cz, list)
@@ -79,7 +82,7 @@ local function plantSmall(cx, cz, shrubs, cover)
 		for z0 = cz0, cz0 + CHUNK - 1, G do
 			local x, z, roll, which = x0 + rng:NextNumber() * G, z0 + rng:NextNumber() * G, rng:NextNumber(), rng:NextNumber()
 			local h, wet, water, path, d = Map.ground(x, z)
-			if d > 40 and h < 170 and wet > 2.5 and path > 5.5 then
+			if d > 40 and h < 170 and wet > 2.5 and path > 5.5 and not bare(x, z) then
 				local k = Map.forest(x, z, max(wet, 12), max(path, 14))
 				local edge = path < 16 or wet < 14 -- flowers like the light next to paths and water
 				if roll < (edge and 0.8 or 0.5) * k + 0.02 then
@@ -96,12 +99,10 @@ local function plantSmall(cx, cz, shrubs, cover)
 		for z0 = cz0, cz0 + CHUNK - 1, G do
 			local x, z, roll, which = x0 + rng:NextNumber() * G, z0 + rng:NextNumber() * G, rng:NextNumber(), rng:NextNumber()
 			local h, wet, water, path, d = Map.ground(x, z)
-			if d > 44 and h < 190 and wet > 0.6 and path > 4.4 then
+			if d > 44 and h < 190 and wet > 0.6 and path > 4.4 and not bare(x, z) then
 				local k = Map.forest(x, z, max(wet, 13), max(path, 15))
 				local w, edge = noise(x / 38, 41.1, z / 38), path < 15
 				local much = edge and 0.92 or wet < 9 and 0.7 or 0.3 + 0.55 * k
-				local dx, dz = x - Map.CAMP.x, z - Map.CAMP.z
-				if dx * dx + dz * dz < 30 ^ 2 then much = 0 end -- nothing grows in the campfire
 				if roll < much then
 					local at, up = ground(x, z)
 					if at and up.Y > 0.7 then

@@ -16,8 +16,8 @@ local SHEETS = {
 	bark = {85070388620878, 121542085640622, 130614366486628}, barkgrey = {118476219253570, 115882168752848, 111777135088376},
 	wood = {131252076284753, 92211015187646, 138734452554352}, camp = {133829706824175, 87902415919853, 119637826331727, both = true},
 	boulder1 = {80225510674200, 89511645439778, 70581460676629}, boulder2 = {107520009031641, 102160979268994, 79686004749700}, boulder3 = {93806246850706, 75588209527849, 117096310377363},
-	slab = {130470938172382, 86337760267255, 130621012709552}, cliff1 = {109967689016360, 81213929227002, 120529532758489}, cliff2 = {139001788512841, 71760211810386, 138928373322385},
-	log1 = {100597051031092, 75412893730284, 89242449381141}, log2 = {79847885337984, 73215616492487, 79586510214293}, log3 = {139531781500622, 94611874968359, 100779707587401},
+	slab = {130470938172382, 86337760267255, 130621012709552}, cliff1 = {109967689016360, 81213929227002, 120529532758489},
+	log1 = {100597051031092, 75412893730284, 89242449381141, tint = rgb(196, 208, 208)}, log2 = {79847885337984, 73215616492487, 79586510214293, tint = rgb(196, 208, 208)}, log3 = {139531781500622, 94611874968359, 100779707587401, tint = rgb(196, 208, 208)},
 	jaguar = {130794072693486, 85942866038854, 109343326942129}, crocodile = {119752122242845, 72113185343229, 138398072891633}, capybara = {125121762481047, 112262457249438, 100088455945384},
 	elephant = {135725386699215, 119828300407357, 91513797713908}, macaw = {87789882691310, 123951852057326, 122776144802338}, macaw2 = {84789543382089, 125654302886335, 122776144802338},
 	monarch = {124458007544277, 121001146693003, cut = true}, morpho = {117360021495378, 121001146693003, cut = true},
@@ -31,7 +31,7 @@ local MODELS = { -- name = {sheet, where its middle is, counted from its foot}
 	boulder1 = {"boulder1", 0.24, 0.34, 0.15}, boulder2 = {"boulder2", -2.9, 0.34, -1.1}, boulder3 = {"boulder3", 0.47, 0.31, 0.19}, barrel_cloth = {"camp", 0, 1.85, 0},
 	bridge_cloth = {"camp", 0, -0.6, 0}, canoe_cloth = {"camp", 0, 1.95, 0}, crate_cloth = {"camp", 0, 1.72, 0}, dock_cloth = {"camp", 0.5, 0.34, -14.85},
 	fire_cloth = {"camp", 0, 4.18, 0}, lamp_cloth = {"camp", 0.92, 6.66, 0}, table_cloth = {"camp", -1.7, 3.19, 0}, tarp_cloth = {"camp", 0, 4.47, 0},
-	tent_cloth = {"camp", 0, 4.02, 0.75}, tower_cloth = {"camp", 0, 20.89, 0}, cliff1 = {"cliff1", 2.24, 1.86, -0.02}, cliff2 = {"cliff2", -11.79, 2.15, 37},
+	tent_cloth = {"camp", 0, 4.02, 0.75}, tower_cloth = {"camp", 0, 20.89, 0}, cliff1 = {"cliff1", 2.24, 1.86, -0.02},
 	fir_a_crown = {"conifer", -0.3, 42.6, -0.53}, fir_a_low_crown = {"conifer", -0.62, 42.32, 0.14}, fir_b_crown = {"conifer", 0.91, 31.9, -0.47}, fir_b_low_crown = {"conifer", 0.68, 30.76, -0.43},
 	fir_c_crown = {"conifer", -0.88, 53.68, -0.53}, fir_c_low_crown = {"conifer", -1.07, 53.09, -0.33}, fir_a_far = {"far", 0, 39.35, 0}, fir_b_far = {"far", 0, 32.89, 0},
 	fir_c_far = {"far", 0, 46.36, 0}, giant_a_far = {"far", 0, 35.28, 0}, giant_b_far = {"far", 0, 22.21, 0}, palm_a_far = {"far", 0, 16.53, 0},
@@ -46,7 +46,7 @@ local MODELS = { -- name = {sheet, where its middle is, counted from its foot}
 	lamp_wood = {"wood", 0.91, 3.82, 0}, sign_wood = {"wood", 0.2, 3.6, 0.08}, table_wood = {"wood", 0, 1.52, 0}, tarp_wood = {"wood", 0, 4.26, 0},
 	tent_wood = {"wood", 0, 4.09, 0.13}, tower_wood = {"wood", 0.04, 15.42, 1.16},
 }
-local HARD = {boulder1 = "Hull", boulder2 = "Hull", boulder3 = "Hull", slab = "Hull", log1 = "Hull", log2 = "Hull", log3 = "Hull", cliff1 = "PreciseConvexDecomposition", cliff2 = "PreciseConvexDecomposition"}
+local HARD = {boulder1 = "Hull", boulder2 = "Hull", boulder3 = "Hull", slab = "Hull", log1 = "Hull", log2 = "Hull", log3 = "Hull", cliff1 = "PreciseConvexDecomposition"}
 local ANIMALS = {capybara = "KitAnimals1", jaguar = "KitAnimals1", crocodile = "KitAnimals1", monarch = "KitAnimals1", morpho = "KitAnimals1", elephant = "KitAnimals2", macaw = "KitAnimals2", macaw2 = "KitAnimals2"}
 local function kit() local k = RS:FindFirstChild("JungleKit") or Instance.new("Folder") k.Name, k.Parent = "JungleKit", RS return k end
 -- the surfaces: one per sheet, all others are copies of it. Roblox packs the pictures of each new one into a bundle, and only about one a second
@@ -135,7 +135,7 @@ end
 local FLOOR, PATH, GRASS, PEBBLE, ROCK, MOSS, SAND, SNOW, MUD = 29, 30, 31, 32, 33, 34, 35, 36, 37
 local SLOTS = { -- slot = {Roblox material, our picture for it, tint}
 	[FLOOR] = {"LeafyGrass", "JG_Floor", {1, 1, 1}}, [PATH] = {"Ground", "JG_Path", {1, 0.9, 0.76}}, [GRASS] = {"LeafyGrass", "JG_Grass", {0.86, 0.84, 0.6}}, [PEBBLE] = {"Cobblestone", "JG_Pebble", {1, 1, 1}},
-	[ROCK] = {"Rock", "JG_Rock", {1, 1, 1}}, [MOSS] = {"Slate", "JG_RockMoss", {1, 1, 1}}, [SAND] = {"Sand", "", {1, 0.96, 0.88}}, [SNOW] = {"Snow", "", {1, 1, 1}}, [MUD] = {"Mud", "", {0.8, 0.76, 0.66}},
+	[ROCK] = {"Rock", "JG_Rock", {1, 1, 1}}, [MOSS] = {"Slate", "JG_RockMoss", {1, 1, 1}}, [SAND] = {"Sand", "", {0.92, 0.86, 0.75}}, [SNOW] = {"Snow", "", {1, 1, 1}}, [MUD] = {"Mud", "", {0.8, 0.76, 0.66}},
 }
 local SEA = 960 -- real water this far out, flat plates behind it
 -- what lies on top here. n: a bit of noise, so nothing has a straight edge
@@ -423,21 +423,25 @@ local function camp(f)
 		local q = at(sx, sz, turn)
 		thing(f, "sign", q)
 		hard(f, q * C(0, 4, 0), V(0.9, 8, 0.9))
+		local function write(cf, wide, what)
+			local p = ghost(f, "Words", V(wide, 1, 0.05), cf)
+			local g, t = Instance.new("SurfaceGui"), Instance.new("TextLabel")
+			g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence, g.MaxDistance = Enum.NormalId.Back, Enum.SurfaceGuiSizingMode.PixelsPerStud, 60, 1, 120
+			t.BackgroundTransparency, t.Size, t.Text, t.TextScaled, t.TextColor3, t.TextTransparency = 1, UDim2.fromScale(1, 1), what, true, rgb(238, 226, 196), 0.12
+			t.FontFace = Font.new("rbxasset://fonts/families/PermanentMarker.json")
+			t.Parent, g.Parent = g, p
+		end
 		for i, b in {{1.45, 7.17, 4.4, 0.026}, {-1.25, 5.65, 4, 0.03}, {1.05, 4.42, 3.6, 0.032}} do
-			if words[i] then
-				local p = ghost(f, "Words", V(b[3], 1, 0.05), q * C(b[1], b[2], 0.43) * A(0, 0, b[4]))
-				local g, t = Instance.new("SurfaceGui"), Instance.new("TextLabel")
-				g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence, g.MaxDistance = Enum.NormalId.Back, Enum.SurfaceGuiSizingMode.PixelsPerStud, 60, 1, 120
-				t.BackgroundTransparency, t.Size, t.Text, t.TextScaled, t.TextColor3, t.TextTransparency = 1, UDim2.fromScale(1, 1), words[i], true, rgb(238, 226, 196), 0.12
-				t.FontFace = Font.new("rbxasset://fonts/families/PermanentMarker.json")
-				t.Parent, g.Parent = g, p
+			if words[i] then -- on the front, and on the back next to the post
+				write(q * C(b[1], b[2], 0.43) * A(0, 0, b[4]), b[3], words[i])
+				write(q * C(b[1] + (i == 2 and -0.45 or 0.45), b[2], 0.27) * A(0, PI, -b[4]), b[3] - 0.9, words[i])
 			end
 		end
 		table.insert(taken, {sx, sz, 3})
 	end
 	x, z = by(-66, 34)
 	sign(x, z, face(x, z, fx, fz) + 0.3, {"Waterfalls", "Lake", "Lookout"})
-	sign(103, 276, face(103, 276, 124, 298), {"Base camp", "Beach", "Lookout"})
+	sign(103, 276, face(103, 276, 118, 318), {"Elephants", "Base camp", "Lookout"})
 	sign(115, 314, face(115, 314, 96, 296), {nil, "Home"})
 	-- the jetty: from the shore out into the lake
 	local lx, lz = c.x, c.z
@@ -529,7 +533,7 @@ function J.props()
 	-- the wall next to the big fall, and rocks where the water lands
 	f = folder("Rocks", world)
 	for _, r in {{"cliff1", -88, -161, 29, 0.3, 0.95}, {"cliff1", -5, -160, 29, 2.9, 0.9}, {"boulder1", -68, -159, 29, 0.6, 2.2}, {"boulder1", -25, -159, 29, 2.1, 2}, {"boulder2", -60, -150, 27.2, 1.2, 0.9}, {"boulder1", -31, -150, 27, 4, 1.3}, {"boulder3", -42, -148, 27.4, 0, 1.5},
-		{"boulder1", 28, 4, 17, 1.2, 1.8}, {"boulder1", -9, 8, 17, 3.3, 1.9}, {"boulder2", 22, 15, 11.4, 0.4, 0.8}, {"boulder3", -1, 14, 11.6, 2, 1.8}, {"boulder1", -288, 397, 10, 0.5, 1.7}, {"boulder1", -322, 389, 10, 2.5, 1.8}, {"boulder2", -296, 408, 0.4, 1.5, 0.9}, {"boulder3", -318, 402, 0.6, 3, 1.9}, {"boulder1", -278, 408, 2, 4, 1.4}, {"boulder1", -334, 392, 3, 1, 1.6}, {"cliff1", -98, -236, 116, 1.1, 1.2}, {"cliff1", 6, -246, 117, 2.2, 1.1}} do
+		{"boulder1", 28, 4, 17, 1.2, 1.8}, {"boulder1", -9, 8, 17, 3.3, 1.9}, {"boulder2", 22, 15, 11.4, 0.4, 0.8}, {"boulder3", -1, 14, 11.6, 2, 1.8}, {"boulder1", -288, 397, 10, 0.5, 1.7}, {"boulder1", -322, 389, 10, 2.5, 1.8}, {"boulder2", -296, 408, 0.4, 1.5, 0.9}, {"boulder3", -318, 402, 0.6, 3, 1.9}, {"boulder1", -278, 408, 2, 4, 1.4}, {"boulder1", -334, 392, 3, 1, 1.6}, {"boulder1", -289.5, 405, 4.8, 2.7, 2.3}, {"cliff1", -98, -236, 116, 1.1, 1.2}, {"cliff1", 6, -246, 117, 2.2, 1.1}} do
 		model(f, r[1], C(AT + V(r[2], r[4], r[3])) * A(0, r[5], 0), r[6])
 		table.insert(taken, {r[2], r[3], kit()[r[1]].Size.X * r[6] * 0.4})
 	end
@@ -551,7 +555,7 @@ function J.props()
 	local spots = folder("Spots", world)
 	for _, s in {{-46, 31, -192, 70}, {-60, 0, -262, 60}, {346, 0, -86, 45}, {-206, 0, 176, 45}} do ghost(spots, "ChestSpot", V(2, 1, 2), C(AT + V(s[1], s[2] > 0 and s[2] or ground(s[1], s[3]), s[3])), {Worth = s[4]}) end
 	local l = Instance.new("PointLight")
-	l.Color, l.Range, l.Brightness, l.Parent = rgb(120, 220, 210), 26, 1.6, ghost(spots, "Glow", V(1, 1, 1), C(AT + V(-46, 38, -190)))
+	l.Color, l.Range, l.Brightness, l.Parent = rgb(178, 212, 224), 30, 0.5, ghost(spots, "Glow", V(1, 1, 1), C(AT + V(-46, 38, -190)))
 	-- the sea goes on where the real water ends
 	local sea = folder("Sea", world)
 	local E = {-7072, -5024, -2976, -928, 928, 2976, 5024, 7072}

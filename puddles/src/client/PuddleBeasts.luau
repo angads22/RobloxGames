@@ -102,6 +102,12 @@ end
 local function go(a, dt, speed) -- towards (tx, tz). true: it's there
 	local dx, dz = a.tx - a.x, a.tz - a.z
 	if dx * dx + dz * dz < (a.k.near * max(a.s, 0.7)) ^ 2 then return true end
+	if a.mode == "walk" or a.mode == "swim" then -- somebody's in the way: far enough
+		for _, o in beasts do
+			local ox, oz, room = o.x - a.x, o.z - a.z, (a.k.wide * a.s + o.k.wide * o.s) * 0.95
+			if o ~= a and ox * ox + oz * oz < room * room and ox * dx + oz * dz > 0 then return true end
+		end
+	end
 	local off = turnTo(a, a.tx, a.tz, dt, speed > a.k.walk * 1.5 and 2 or 1)
 	a.goal = speed * clamp(1.15 - abs(off) * 0.85, 0.1, 1)
 end
@@ -290,7 +296,7 @@ local function pose(a, now, dt, d, x, y, z)
 		local wave = a.wet > 0.5 and now * (1.2 + a.v * 0.5) + own or q
 		b.Body.Transform = C(0, 0, low + breath) * A(0, 0, sin(wave) * w)
 		bend(b.Neck, 0, 0, a.hx * 0.3 - sin(wave - 0.4) * w)
-		bend(b.Head, a.jaw * 0.3, 0, a.hx * 0.3)
+		bend(b.Head, a.jaw * 0.85, 0, a.hx * 0.3) -- it lifts its head, the lower jaw stays on the ground
 		bend(b.Jaw, -a.jaw)
 		for i, n in {"TailA", "TailB", "TailC", "TailD"} do bend(b[n], 0, 0, sin(wave - i * 0.85) * (w * (0.8 + i * 0.45)) + noise(now * 0.1, own, i) * 0.12) end
 	else
