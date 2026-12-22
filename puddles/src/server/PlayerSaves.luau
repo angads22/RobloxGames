@@ -78,12 +78,12 @@ local function save(p, bye) -- bye: they left, so our name comes off
 end
 
 ---------------------------------------------------------------- what can happen to you
-local function near(p, at, far) -- are you really there? Generous, and it looks more than once: the message can be faster than your body
-	for _ = 1, 5 do
+local function near(p, at, far, tries) -- are you really there? Generous, and it looks more than once: the message can be faster than your body
+	for _ = 1, tries or 5 do
 		local c = p.player.Character
 		local root = c and c:FindFirstChild("HumanoidRootPart")
 		if root and ((root.Position - at) * Vector3.new(1, 0, 1)).Magnitude < far then return true end
-		task.wait(0.3)
+		if not tries then task.wait(0.3) end
 	end
 	return false
 end
@@ -109,7 +109,7 @@ function RULES.catch(p, name, kg)
 	if #bag > Goods.BAG then table.remove(bag) end
 end
 function RULES.chest(p, at, worth)
-	if typeof(at) ~= "Vector3" or at.Y > -9 or not between(worth, 1, 90) or not near(p, at, 40) then return end
+	if typeof(at) ~= "Vector3" or at.Y > -9 and at.Y < 2000 or not between(worth, 1, 90) or not near(p, at, 40) then return end
 	if rested(p, "chest", 1.5) and rested(p, ("%d %d"):format(at.X // 8, at.Z // 8), 170) then p.data.coins += math.round(worth) end
 end
 function RULES.isle(p, key)
@@ -119,10 +119,18 @@ function RULES.isle(p, key)
 	p.data.isles[key] = true
 	p.data.coins += Goods.ISLAND
 end
+function RULES.world(p, key) -- another world, the first time
+	local f = type(key) == "string" and workspace.Worlds:FindFirstChild(key)
+	local there = f and near(p, f:GetAttribute("Center"), 700)
+	if key == "Hole" then -- any of the blue holes
+		task.wait(0.6)
+		for _, h in workspace.World.Holes:GetChildren() do there = there or near(p, h:GetAttribute("At"), 150, 1) end
+	end
+	if there and once(p, "world_" .. key) then p.data.coins += Goods.WORLD end
+end
 function RULES.bell(p) if near(p, workspace.World.Frostbell:GetAttribute("Center"), 90) and once(p, "bell") then p.data.coins += Goods.BELL end end
 function RULES.gift(p) if once(p, "gift") then p.data.boats.Driftwood = true end end
 function RULES.tutorial(p) if once(p, "tutorial") then p.data.coins += Goods.GIFT end end
-function RULES.dive(p) p.data.done.dive = true end
 function RULES.umbrella(p, key) -- buys it if you don't have it, then puts it in your hand
 	for _, u in Goods.UMBRELLAS do
 		if u.key == key then

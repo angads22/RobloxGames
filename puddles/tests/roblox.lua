@@ -300,6 +300,7 @@ function F.GetService(_, n) if not services[n] then services[n] = inst(n) servic
 local terrain = Instance.new("Terrain", workspace)
 terrain.Name = "Terrain"
 function F.FillBlock() end
+function F.FillCylinder() end
 task = {wait = function() return 0.03 end, spawn = function(f, ...) f(...) end, delay = function() end, defer = function() end}
 SIM = {floor = nil, pocket = nil, side = nil}
 -- rays: against the parts of the folders in the filter, or against the sea floor

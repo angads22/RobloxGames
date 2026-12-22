@@ -17,9 +17,11 @@ F.HOMES = { -- who lives under which island
 	Court = {Lanternfish = 4, Duskfin = 4, Stormray = 2, ["Crown Ray"] = 3},
 	Wreck = {["Puddle Perch"] = 4, Lanternfish = 2, ["Rust Snapper"] = 4},
 	Keys = {["Puddle Perch"] = 4, Lanternfish = 4, Glimmerfin = 5},
+	Sky = {Sunscale = 5, Bluerunner = 4, ["Sand Skate"] = 3, Kitefin = 4, Cloudray = 2}, -- they fly
+	Bath = {Soapfin = 6, Rubberfin = 4, ["Bubble Ray"] = 2},
+	Glow = {Moonlamp = 6, Upstreamer = 4, ["Starry Ray"] = 2},
 	Hole = {Gloomjaw = 3, Lanternfish = 2, Voidray = 2, ["Old Trenchlight"] = 1}, -- the blue holes out at sea
 }
-local SEA_COUNT = 13
 
 local zoo = Instance.new("Folder")
 zoo.Name, zoo.Parent = "Creatures", workspace
@@ -81,33 +83,6 @@ local function add(kind, pos)
 	return c
 end
 F.add = add
--- somewhere in the sea around you: picks a spot first, then a fish that likes that depth
-local floorCast = RaycastParams.new()
-floorCast.FilterType, floorCast.IgnoreWater = Enum.RaycastFilterType.Include, true
-floorCast.FilterDescendantsInstances = {workspace.Terrain}
-function F.floor(x, z)
-	local hit = workspace:Raycast(V(x, 0, z), V(0, -300, 0), floorCast)
-	return hit and hit.Position.Y or -60
-end
-local function seaSpot(eye, from, to)
-	for _ = 1, 8 do
-		local a, d = rng:NextNumber(0, math.pi * 2), rng:NextNumber(from, to)
-		local x, z = eye.X + math.cos(a) * d, eye.Z + math.sin(a) * d
-		local low = F.floor(x, z) + 5
-		if low < -12 then
-			local y = rng:NextNumber(math.max(low, math.min(eye.Y, -8) - 55), math.min(-7, math.min(eye.Y, -8) + 45))
-			if y > low then return V(x, y, z) end
-		end
-	end
-end
-local function seaKind(y)
-	local total, pool = 0, {}
-	for _, k in F.KINDS do
-		if k.odds and -y >= k.deep[1] and -y <= k.deep[2] then total += k.odds table.insert(pool, k) end
-	end
-	local roll = rng:NextNumber(0, total)
-	for _, k in pool do roll -= k.odds if roll <= 0 then return k end end
-end
 local function denSpot(z, size)
 	local pos
 	for _ = 1, 24 do
@@ -116,7 +91,7 @@ local function denSpot(z, size)
 	end
 	return pos
 end
--- z = {key, min, max} for a puddle world, {key = "Sea"} for the open sea, nil for nothing
+-- z = {key, min, max}: where the fish live, nil for nothing
 function F.setZone(z, eye, keep)
 	if zone == z or (zone and z and zone.key == z.key) then return end
 	zone = z
@@ -124,17 +99,9 @@ function F.setZone(z, eye, keep)
 		if F.list[i] ~= keep then F.list[i].model:Destroy() table.remove(F.list, i) end
 	end
 	if not z then return end
-	if z.key == "Sea" then
-		for _ = 1, SEA_COUNT do
-			local p = seaSpot(eye, 25, 120)
-			local k = p and seaKind(p.Y)
-			if k then add(k, p) end
-		end
-	else
-		for name, n in F.HOMES[z.key] or {} do
-			local k = F.KINDS[name]
-			for _ = 1, n do add(k, denSpot(z, k.size)) end
-		end
+	for name, n in F.HOMES[z.key] or {} do
+		local k = F.KINDS[name]
+		for _ = 1, n do add(k, denSpot(z, k.size)) end
 	end
 end
 function F.zone() return zone end
@@ -144,45 +111,20 @@ function F.remove(c, wait)
 	c.model:Destroy()
 	local z = zone
 	if c.once then return end
-	task.delay(wait, function() if zone == z and z and z.key ~= "Sea" then add(c.kind, denSpot(z, c.kind.size)) end end)
+	task.delay(wait, function() if zone == z and z then add(c.kind, denSpot(z, c.kind.size)) end end)
 end
 
 local function avoid(pos, dir, reach)
 	local hit = workspace:Spherecast(pos, 2, dir * reach, query)
 	if hit then dir = (dir + hit.Normal * 1.6).Unit end
-	if zone.key == "Sea" then
-		if pos.Y > -8 then dir = (dir - V(0, 1.2, 0)).Unit end
-	else
-		local a, b = zone.min, zone.max
-		local push = V(pos.X < a.X + 8 and 1 or pos.X > b.X - 8 and -1 or 0, pos.Y < a.Y + 8 and 1 or pos.Y > b.Y - 12 and -1 or 0, pos.Z < a.Z + 8 and 1 or pos.Z > b.Z - 8 and -1 or 0)
-		if push.Magnitude > 0 then dir = (dir + push * 1.5).Unit end
-	end
+	local a, b = zone.min, zone.max
+	local push = V(pos.X < a.X + 8 and 1 or pos.X > b.X - 8 and -1 or 0, pos.Y < a.Y + 8 and 1 or pos.Y > b.Y - 12 and -1 or 0, pos.Z < a.Z + 8 and 1 or pos.Z > b.Z - 8 and -1 or 0)
+	if push.Magnitude > 0 then dir = (dir + push * 1.5).Unit end
 	return dir
 end
-local refill = 0
 -- fight = {who = hooked creature, tired, pull, share = energy left 0-1, steer, at = your position}
 function F.update(now, dt, eye, fight)
 	if not zone then return end
-	if zone.key == "Sea" then
-		for _, c in F.list do -- fish you leave behind turn up again ahead of you
-			if c ~= fight.who and (V(c.pos.X, 0, c.pos.Z) - V(eye.X, 0, eye.Z)).Magnitude > 165 then
-				local p = seaSpot(eye, 95, 145)
-				if p and -p.Y >= c.kind.deep[1] and -p.Y <= c.kind.deep[2] then c.pos = p end
-			end
-		end
-		if now > refill then
-			refill = now + 1
-			if #F.list < SEA_COUNT then
-				local p = seaSpot(eye, 80, 140)
-				local k = p and seaKind(p.Y)
-				if k then add(k, p) end
-			else -- slowly swap fish that don't belong this deep
-				for i, c in F.list do
-					if c ~= fight.who and not c.once and (c.pos - eye).Magnitude > 110 and -eye.Y > 10 and (-eye.Y < c.kind.deep[1] - 30 or -eye.Y > c.kind.deep[2] + 30) then c.model:Destroy() table.remove(F.list, i) break end
-				end
-			end
-		end
-	end
 	for i, c in F.list do
 		local k, mine = c.kind, c == fight.who
 		if now > c.nextTurn then
@@ -210,12 +152,8 @@ function F.update(now, dt, eye, fight)
 			nd = nd.Magnitude > 0.05 and nd.Unit or want
 			c.dir = avoid(c.pos, nd, mine and 11 or 8)
 			local p = c.pos + c.dir * speed * dt
-			if zone.key == "Sea" then
-				c.pos = V(p.X, math.min(p.Y, -4), p.Z)
-			else
-				local a, b = zone.min, zone.max
-				c.pos = V(math.clamp(p.X, a.X, b.X), math.clamp(p.Y, a.Y, b.Y), math.clamp(p.Z, a.Z, b.Z))
-			end
+			local a, b = zone.min, zone.max
+			c.pos = V(math.clamp(p.X, a.X, b.X), math.clamp(p.Y, a.Y, b.Y), math.clamp(p.Z, a.Z, b.Z))
 		end
 		if c.dir.Magnitude < 0.05 then c.dir = Vector3.xAxis end
 		if mine or (c.pos - eye).Magnitude < 150 then F.pose(c.model, CFrame.lookAlong(c.pos, c.dir.Unit), now * (mine and not fight.tired and 1.8 or 1) + i, c.ray) end

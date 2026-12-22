@@ -13,8 +13,9 @@ for k = 0, 8 do part(home, "Dock", V(2.4, 0.5, 8), C(-60 - k * 2.4, 4.6, 20), rg
 local spot = part(home, "BoatSpot", V(6, 1, 10), C(-92, 0.5, 20) * A(0, 1.57, 0)) spot.Transparency = 1 spot.CanCollide = false
 spot:SetAttribute("Stand", V(-78, 7.6, 20))
 kit._auto = KITAUTO
+if not test.Street:FindFirstChild("Props") then local f = Instance.new("Folder") f.Name = "Props" f.Parent = test.Street end
 local I = require(SS.WorldIsles)
-LOG = I.all() .. "\n" .. tostring(require(SS.WorldTown).build())
+LOG = I.all() .. "\n" .. tostring(require(SS.WorldTown).build()) .. "\n" .. require(SS.WorldOther).all()
 local prop = Instance.new("Folder") -- what the island keeps for its people
 for _, n in ipairs({"Pull", "Umbrella", "Map"}) do
 	local f = RS:FindFirstChild("PuddleInput") or (function() local q = Instance.new("Folder") q.Name = "PuddleInput" q.Parent = RS return q end)()
@@ -55,12 +56,12 @@ function BODY(at)
 	local h = part(m, "HumanoidRootPart", V(2, 2, 1), C(at)) h.Transparency = 1 h.Anchored = false h.AssemblyLinearVelocity = V(0, 0, 0)
 	for _, n in ipairs({"Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"}) do part(m, n, V(1, 2, 1), C(at)) end
 	m.PrimaryPart = h
-	local hum = Instance.new("Humanoid") hum.MoveDirection = V(0, 0, 0) hum.Jump = false hum.Parent = m
+	local hum = Instance.new("Humanoid") hum.FloorMaterial = Enum.Material.Air hum.JumpHeight = 7.2 hum.MoveDirection = V(0, 0, 0) hum.Jump = false hum.Parent = m
 	m.Parent = workspace
 	return m
 end
 local feet = RaycastParams.new()
-feet.FilterDescendantsInstances = {test, workspace.World}
+feet.FilterDescendantsInstances = {test, workspace.World, workspace.Worlds}
 feet.RespectCanCollide = true
 local vy = 0
 SWIMMING = false
@@ -86,8 +87,15 @@ RUN.PostSimulation:Connect(function(dt) -- after the game's own step
 	end
 	local mover = h:FindFirstChildOfClass("LinearVelocity")
 	local wetHere = pos.Y < -98 or pos.Y < 1.5 and SIM.floor(pos.X, pos.Z) < pos.Y
+	local level = 0
+	if pos.Y > 2000 then -- the other worlds: only the bath and the canyon hold water
+		local b, g = workspace.Worlds.Bath:GetAttribute("Center"), workspace.Worlds.Glow:GetAttribute("Center")
+		local q, w = pos - b, (pos - g) * V(1, 0, 1)
+		level = 3000
+		wetHere = pos.Y < 3001.5 and (math.abs(q.X) < 150 and math.abs(q.Z) < 92 and q.Y > -74 or w.Magnitude < 122 and pos.Y > 2940)
+	end
 	local solid = workspace:Raycast(pos + V(0, 1.5, 0), V(0, -5.2, 0), feet)
-	if solid and pos.Y > -98 then wetHere = false end
+	if solid and pos.Y > -98 and not (pos.Y > 2000 and pos.Y < 2998) then wetHere = false end
 	hum.MoveDirection = hum.Sit and V(0, 0, 0) or BOT.move
 	hum.Jump = BOT.jump
 	local state = Enum.HumanoidStateType.Running
@@ -103,14 +111,16 @@ RUN.PostSimulation:Connect(function(dt) -- after the game's own step
 		vy = 0
 		local d = BOT.move.Magnitude > 0.05 and BOT.look or V(0, 0, 0)
 		v = d * hum.WalkSpeed
-		if pos.Y > -98 and pos.Y + v.Y * dt > 1 then v = V(v.X, 0, v.Z) end
+		if pos.Y > -98 and pos.Y + v.Y * dt > level + 1 then v = V(v.X, 0, v.Z) end
 	else
 		v = BOT.move * hum.WalkSpeed
 		local thrown = h.AssemblyLinearVelocity
 		if thrown.Y > 100 and thrown.Y > vy + 40 then vy = thrown.Y FLING = V(thrown.X, 0, thrown.Z) end
 		if LASTV and ((thrown - LASTV) * V(1, 0, 1)).Magnitude > 12 then FLING = V(thrown.X, 0, thrown.Z) end -- scripts may push sideways at any time
-		vy = vy - 196 * dt
-		if FLING then v = v + FLING if solid and vy < 0 then FLING = nil end end
+		vy = vy - (workspace.Gravity or 196) * dt
+		if pos.Y > 2000 and thrown.Y ~= vy and LASTV and thrown ~= LASTV then vy = thrown.Y v = V(thrown.X, 0, thrown.Z) FLING = nil end -- gliding
+		hum.FloorMaterial = solid and vy < 1 and Enum.Material.Grass or Enum.Material.Air
+		if FLING and pos.Y < 2000 then v = v + FLING if solid and vy < 0 then FLING = nil end end
 		if solid then
 			local up = solid.Position.Y + 3
 			if pos.Y + vy * dt <= up then
@@ -125,6 +135,7 @@ RUN.PostSimulation:Connect(function(dt) -- after the game's own step
 		v = V(v.X, vy, v.Z)
 	end
 	hum._state = state
+	if state ~= Enum.HumanoidStateType.Running then hum.FloorMaterial = Enum.Material.Air end
 	if not hum.Sit then
 		local to = h.Position + v * dt
 		if to.Y < -98 and SIM.hollow(to.X, to.Z) then to = V(to.X, math.max(math.min(to.Y, -101), -190), to.Z) end

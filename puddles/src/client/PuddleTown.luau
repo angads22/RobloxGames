@@ -13,12 +13,12 @@ local T = isle and isle.folder:GetAttribute("Frame") or C()
 -- at = where they stand (look = what they face), or route = where they walk. say = 1 to 5 words each. note = how high their voice is
 local SQUARE = V(80, 5, 15) -- the big puddle
 local PEOPLE = {
-	{kit = "Brolly", at = V(58, 6.7, 33.4), look = V(58, 6, 0), note = -5, pic = "umbrella", say = {"Umbrellas! Best in town!", "Bigger brolly, deeper dives!", "Mind your head!"}},
+	{kit = "Brolly", at = V(58, 6.7, 33.4), look = V(58, 6, 0), note = -5, pic = "umbrella", say = {"Umbrellas! Best in town!", "Bigger brolly, deeper dives!", "Fell in the sea? OPEN it!"}},
 	{kit = "Crumb", at = V(58, 6.7, -40.2), look = V(58, 6, 0), note = -9, say = {"Fresh bread! Slightly damp!", "Rain's good for crusts!", "Try the soggy buns!"}},
-	{kit = "Scales", at = V(90, 6.7, -40.2), look = V(90, 6, 0), note = 1, pic = "fish", say = {"Pennyfins swim right below!", "Stormrays pay the best!", "Trenchlight! Far out EAST!"}},
-	{kit = "Captain", at = V(145.5, 3.65, -2.6), look = V(152, 4, 16), note = -7, pic = "boat", say = {"Need a boat? Ask here!", "Chests! Down where it's dark!", "Sail safe, friend!"}},
+	{kit = "Scales", at = V(90, 6.7, -40.2), look = V(90, 6, 0), note = 1, pic = "fish", say = {"Pennyfins swim right below!", "Stormrays pay the best!", "Trenchlight! In the BLUE HOLES!"}},
+	{kit = "Captain", at = V(145.5, 3.65, -2.6), look = V(152, 4, 16), note = -7, pic = "boat", say = {"Need a boat? Ask here!", "Never trust the sea!", "Sail safe, friend!"}},
 	{kit = "Tock", at = V(-86.5, 28.4, 7.4), look = V(-60, 20, 0), note = -2, say = {"Blue means rain!", "Bell rings? Get OUT!", "Yellow means sunshine!"}},
-	{kit = "Hazel", route = {V(107.5, 5, -84), V(107.5, 5, -40), V(107.5, 5, -6), V(107.5, 5, 20)}, brolly = "teal", note = 4, speed = 5.5, say = {"Lovely weather! So wet!", "Try Umbrella Lane!", "Jump in a puddle!"}},
+	{kit = "Hazel", route = {V(107.5, 5, -84), V(107.5, 5, -40), V(107.5, 5, -6), V(107.5, 5, 20)}, brolly = "teal", note = 4, speed = 5.5, say = {"Lovely weather! So wet!", "Never look in a barrel!", "All water goes SOMEWHERE!"}},
 	{kit = "Posty", route = {V(13.6, 17, 24), V(13.6, 17, 3), V(19, 17, 0), V(43, 5, 0), V(56, 5, 1), V(95, 5, 1.5), V(95, 5, -30)}, brolly = "yellow", note = -4, speed = 7, say = {"Soggy letters! Coming through!", "Post! Only a bit wet!", "Rain, hail or puddle!"}},
 	{kit = "Pip", ring = 0, size = 0.72, note = 12, pic = "splash", say = {"Splash! Splash! SPLASH!", "There's a town DOWN there!", "Watch me jump!"}},
 	{kit = "Dab", ring = 2.6, size = 0.68, note = 9, pic = "splash", say = {"Quack! I mean... hi!", "Last one in!", "Wait for me!"}},

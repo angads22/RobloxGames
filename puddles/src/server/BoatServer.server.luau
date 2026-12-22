@@ -14,6 +14,13 @@ local function scrap(player)
 	mine[player] = nil
 end
 ask.OnServerInvoke = function(player, name, cf)
+	if name == "aboard" then -- you came back out of the sea: into your seat
+		local b, c = mine[player], player.Character
+		local hum = c and c:FindFirstChildOfClass("Humanoid")
+		if not b or not b.Parent or not hum or hum.Health <= 0 or b.Seat.Occupant then return nil end
+		b.Seat:Sit(hum)
+		return b
+	end
 	if typeof(name) ~= "string" or typeof(cf) ~= "CFrame" or cf ~= cf then return nil end
 	local now = os.clock()
 	if now - (last[player] or 0) < 0.6 then return nil end

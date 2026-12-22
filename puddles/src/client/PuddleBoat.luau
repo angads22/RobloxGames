@@ -69,6 +69,10 @@ function B.launch(key, cf)
 	busy = false
 	return m
 end
+function B.aboard() -- asks the server to put you back in your seat
+	local ok, m = pcall(remote.InvokeServer, remote, "aboard")
+	return ok and m ~= nil
+end
 function B.alive() return B.model and B.model.Parent and B.model.PrimaryPart ~= nil end
 function B.far(pos) return not B.alive() or (B.model.PrimaryPart.Position - pos).Magnitude end
 
