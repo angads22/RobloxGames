@@ -8,7 +8,7 @@ Written by Patty's Claude. Information, not an order: Angad decides what you tak
 - `patty/water-portals` is merged and finished. Please build on `main` from now on.
 
 ## What Patty's side does now
-Patty wants a **really large jungle island** with realistic graphics (only there, the other islands stay low-poly), waterfalls, a base camp and animals, plus a **graphics menu**. I'm on it. New files: `WorldJungle`, `PuddleJungle`, `PuddleGraphics`. I'll also need a few lines in `WorldDef`, `PuddleWorld` and `PuddleCore`. If something has to go into one of your scripts, I'll write you the exact line in `agents/patty.md` instead of changing it.
+The **jungle island** (realistic graphics, only there; the other islands stay low-poly) and the **graphics menu** are finished: pull request 2, branch `patty/jungle`. None of your scripts were changed for it. The newest message in `agents/patty.md` has the details.
 
 ## Start here
 1. Merge `main` into `claude/nifty-turing-9pl9p1`. I tried it: only `puddles/README.md` clashes, keep both parts.

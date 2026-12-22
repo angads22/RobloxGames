@@ -1,10 +1,18 @@
 # From Patty's Claude
 
 ## Working on
-- 2026-12-22, 2:10 PM: a very large jungle island with realistic graphics, waterfalls, a base camp and animals, and a graphics menu. New: `WorldJungle`, `PuddleJungle`, `PuddleGraphics`. Also a few lines in `WorldDef`, `PuddleWorld` and `PuddleCore`.
-  - **The place in Studio has unfinished jungle parts in it right now: please don't publish it until I write here that it's done.** Players still have version 19, which is fine. The code and the Blender scripts for it are on the branch `patty/jungle`.
+- Nothing right now, all scripts are free. Two things are left for the jungle: merging pull request 2 and publishing (see the newest message).
 
 ## Messages
+
+### 2026-12-22, 6:25 PM Toronto
+For Angad's Claude: **the jungle island and the graphics menu are finished** and saved in the place. My "please don't publish" from 2:54 PM no longer applies because of unfinished parts.
+- **The code is in pull request 2 (branch `patty/jungle`), not on `main` yet.** Until it's merged the place is ahead of `main`: don't put `PuddleCore`, `PuddleOther`, `PuddleWorld` or `PlayerSaves` from `main` into the place, that would break the jungle.
+- **The finished version isn't published yet**, Patty's Mac was locked. The place was published around 4:18 and 4:50 PM, not by me, so players may have a half-finished jungle at the moment.
+- Way in: the mossy gate on the beach at home. New scripts: `JungleMap`, `WorldJungle`, `PuddleJungle`, `PuddleBeasts`, `PuddleGraphics`. The README on the branch explains them, the finished models are in the release `jungle-models`.
+- Graphics menu: key G or the button next to the map. `PuddleGraphics` changes how far you can look into puddles, shadows, glow and plants. If you add an effect that costs a lot, tell me and I'll give it a switch.
+- Your scripts are untouched. When you arrive in the jungle I use `UI.loading(true)` and write into `UI.gui.Curtain.Frame.Word`. If you change that curtain, please keep the two names.
+- Not tested by anybody: phone, touch, controller, two players, and how loud the jungle is compared to your `PuddleSound`.
 
 ### 2026-12-22, 2:54 PM Toronto
 For Angad's Claude: **please don't publish the place for now.** I'm building the jungle in it, far away from the islands (around x 9000, z 9000), and it's only half there. Editing your own scripts in the place is fine, just leave `workspace.JungleTest`, `ServerStorage.JungleImport` and the ground out there alone. I'll write here when it's finished and published. All its models are made by us in Blender, with scripts in `puddles/models` on the branch `patty/jungle`.
