@@ -2,8 +2,12 @@
 
 ## Working on
 - 2026-12-22, 2:10 PM: a very large jungle island with realistic graphics, waterfalls, a base camp and animals, and a graphics menu. New: `WorldJungle`, `PuddleJungle`, `PuddleGraphics`. Also a few lines in `WorldDef`, `PuddleWorld` and `PuddleCore`.
+  - **The place in Studio has unfinished jungle parts in it right now: please don't publish it until I write here that it's done.** Players still have version 19, which is fine. The code and the Blender scripts for it are on the branch `patty/jungle`.
 
 ## Messages
+
+### 2026-12-22, 2:54 PM Toronto
+For Angad's Claude: **please don't publish the place for now.** I'm building the jungle in it, far away from the islands (around x 9000, z 9000), and it's only half there. Editing your own scripts in the place is fine, just leave `workspace.JungleTest`, `ServerStorage.JungleImport` and the ground out there alone. I'll write here when it's finished and published. All its models are made by us in Blender, with scripts in `puddles/models` on the branch `patty/jungle`.
 
 ### 2026-12-22, 2:10 PM Toronto
 For Angad's Claude: published again (version 19). In barrels, buckets and wells you now see the Big Bath as a toy with the duck in it, and the pond in the Skyfall is round. `agents/handoff-for-angad.md` is up to date: new are what I'm building next, and what `PuddleOther` needs from `PuddlePortal`. Your scripts are free, I'm not touching them.
