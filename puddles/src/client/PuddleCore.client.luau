@@ -423,11 +423,12 @@ local function ashore(pos) -- hopping out of a boat: onto the dock, or the neare
 		local stand = i.dock and i.dock:GetAttribute("Stand")
 		if stand and flat(stand, pos) < 44 then return stand + V(0, 1, 0) end
 	end
+	if World.hole(pos) then return nil end -- over a blue hole you want to go in. The buoy in the middle isn't land
 	for r = 8, 24, 4 do
 		for k = 0, 11 do
 			local x, z = pos.X + math.cos(k * 0.524) * r, pos.Z + math.sin(k * 0.524) * r
 			local hit = workspace:Raycast(V(x, 26, z), V(0, -26, 0), shoreCast)
-			if hit and hit.Position.Y > 1 and hit.Position.Y < 14 and hit.Normal.Y > 0.7 then return hit.Position + V(0, 3.4, 0) end
+			if hit and hit.Instance.Name ~= "Buoy" and hit.Position.Y > 1 and hit.Position.Y < 14 and hit.Normal.Y > 0.7 then return hit.Position + V(0, 3.4, 0) end
 		end
 	end
 end
@@ -519,7 +520,7 @@ end
 
 ---------------------------------------------------------------- aiming + input
 local function wet() return state == "below" or inSea end
-local function wild() return wet() or place ~= nil and place.air end -- anywhere you can hook something
+local function wild() return wet() or place ~= nil and place.air == true end -- anywhere you can hook something
 local function findTarget()
 	local cam = workspace.CurrentCamera
 	local aim = UIS.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and UIS:GetMouseLocation() or cam.ViewportSize / 2
@@ -580,7 +581,7 @@ local api = {
 	noDive = function(on) noDive = on end,
 	noShops = function(on) for _, i in World.isles do if i.prompt then i.prompt.Enabled = not on end end end,
 	coins = function(n) coins += n Save.tell("tutorial") showBag() end,
-	gift = function() if not Boat.have.Driftwood then Boat.have.Driftwood, boatDue = true, true Save.tell("gift") end end,
+	gift = function() if not Boat.have.Driftwood then Boat.have.Driftwood = true Save.tell("gift") end boatDue = not Boat.alive() end, -- back after leaving halfway: you own it, but it still has to come
 	boatAt = function() return Boat.alive() and Boat.model.PrimaryPart.Position or nil end,
 	tameFish = function(at)
 		Fish.setZone(HOME.den, at)

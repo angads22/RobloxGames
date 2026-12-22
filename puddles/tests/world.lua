@@ -9,10 +9,11 @@ local reef = Instance.new("Folder") reef.Name = "Reef" reef.Parent = test.Below
 for _, side in ipairs({"Street", "Below"}) do for n = 1, 3 do local p = test[side]["Puddle" .. n] p:SetAttribute("Radius", 9) p:SetAttribute("CloseAt", 0) end end
 local home = workspace.World.Home
 home:SetAttribute("Title", "Drizzle Cay") home:SetAttribute("Center", V(0, 0, 0)) home:SetAttribute("Radius", 62)
-for k = 0, 8 do part(home, "Dock", V(2.4, 0.5, 8), C(-60 - k * 2.4, 4.6, 20), rgb(150, 106, 74)) end
+for k = 0, 8 do part(home, "Dock", V(2.6, 0.5, 8), C(-60 - k * 2.4, 4.6, 20), rgb(150, 106, 74)) end
 local spot = part(home, "BoatSpot", V(6, 1, 10), C(-92, 0.5, 20) * A(0, 1.57, 0)) spot.Transparency = 1 spot.CanCollide = false
 spot:SetAttribute("Stand", V(-78, 7.6, 20))
 kit._auto = KITAUTO
+part(test.Street, "Tank", V(7, 4, 5), C(-6, 6.9, 48), rgb(190, 230, 240)) -- the fish tank
 if not test.Street:FindFirstChild("Props") then local f = Instance.new("Folder") f.Name = "Props" f.Parent = test.Street end
 local I = require(SS.WorldIsles)
 LOG = I.all() .. "\n" .. tostring(require(SS.WorldTown).build()) .. "\n" .. require(SS.WorldOther).all()

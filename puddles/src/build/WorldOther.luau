@@ -173,7 +173,7 @@ function O.bath()
 	open()
 	local at = V(3000, 3000, -6000)
 	local X, Z, DEEP = 150, 92, 74 -- half length, half width, depth
-	local f = world("Bath", "The Big Bath", "You're tiny! The way home is down the drain", at, {Drop = at + V(-20, 58, 20), Bottom = 2880, Level = at.Y, DenMin = at + V(-X + 14, -DEEP + 6, -Z + 12), DenMax = at + V(X - 14, -7, Z - 12)})
+	local f = world("Bath", "The Big Bath", "You're tiny! The way home is down the drain", at, {Drop = at + V(6, 58, -28), Bottom = 2880, Level = at.Y, DenMin = at + V(-X + 14, -DEEP + 6, -Z + 12), DenMax = at + V(X - 14, -7, Z - 12)})
 	local rng = Random.new(808)
 	local TUB, TILE = rgb(240, 244, 248), rgb(164, 214, 214)
 	local function b(name, size, x, y, z, color, mat, hard, turn) return block(f, name, size, C(at + V(x, y, z)) * (turn or C()), color, mat, hard) end

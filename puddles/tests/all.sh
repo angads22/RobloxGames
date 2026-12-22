@@ -1,8 +1,19 @@
 #!/bin/sh
-# runs everything that has to pass before you push. About 5 minutes. Lines with WRONG, FAIL, ERROR or BROKEN are bad news
+# runs everything that has to pass before you push, a few at a time. Lines with WRONG, FAIL, ERROR or BROKEN are bad news
 cd "$(dirname "$0")" || exit 1
-for t in "saves.py" "tutorial.py all" "tutorial.py skipmid" "tutorial.py die" "things.py shop" "things.py toys" "things.py dive" "visit.py" "visit.py back" "badsave.py fail" "badsave.py lag"; do
-	echo "== $t"
-	python3 $t > /tmp/puddles_test.txt 2>&1 || echo "FAIL: it stopped with an error"
-	grep -E "WRONG [1-9]|^ *WRONG |^FAIL|^ERROR|^ *ERROR|^BROKEN|Traceback|LuaError" /tmp/puddles_test.txt || tail -1 /tmp/puddles_test.txt
-done
+OUT=$(mktemp -d)
+trap 'rm -rf "$OUT"' EXIT
+one() { # name, then the tests that have to run after each other
+	name=$1; shift
+	for t in "$@"; do
+		echo "== $t"
+		python3 $t > "$OUT/$name.txt" 2>&1 || echo "FAIL: it stopped with an error"
+		grep -E "WRONG [1-9]|^ *WRONG |^FAIL|^ERROR|^ *ERROR|^BROKEN|Traceback|LuaError" "$OUT/$name.txt" || tail -1 "$OUT/$name.txt"
+	done > "$OUT/$name.log"
+}
+one a "saves.py" "tutorial.py skipmid" "badsave.py fail" "badsave.py lag" &
+one b "tutorial.py all" "things.py shop" "things.py toys" "water.py ways" &
+one c "visit.py" "visit.py back" "again.py" &
+one d "tutorial.py die" "water.py sky" "water.py boats" &
+wait
+cat "$OUT"/*.log
