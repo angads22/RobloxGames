@@ -31,6 +31,8 @@ Client scripts: `PuddleCore` (main loop, the fight, catching, buying), `PuddleUI
 
 There are 29 ways in on the 11 islands, plus the open sea and 6 blue holes. Skyfall, Big Bath and Upfall stand around y = 3000, far from the islands. On your own screen only the one you're in is there (`O.show` in `PuddleOther`), the server always has all three.
 
+In a barrel, a bucket or a well you see the Big Bath as a toy (`toyBath` in `PuddleOther`). The water you look through is a flat square: its size is `DISC` in `PuddleOther`, and the `Edge` pieces from `WorldOther` hide its corners. Change those two together, `tests/water.py ways` tells you when a corner sticks out.
+
 ## What it should feel like
 - A calm hobby game for teens and adults. Simple screens.
 - It must be its own thing: don't copy the look of other fishing games, their screens or their names.

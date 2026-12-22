@@ -19,9 +19,10 @@ O.LOOK = {
 O.HUM = {Sky = {"sea", 0.4, 0.7}, Bath = {"rain", 0.1, 0.9}, Glow = {"rain", 0.62, 0.72}}
 
 ---------------------------------------------------------------- read the places
+local DISC = {well = 3.2, pond = 6.9, barrel = 1.2, bucket = 1} -- how big the see-through water is. It's square, so its corners have to end under the edge
 local function way(p) -- a piece of water you can go through
 	local kind = p:GetAttribute("Kind")
-	return {to = p:GetAttribute("To"), kind = kind, r = p:GetAttribute("R"), at = p.Position, cf = p.CFrame, half = p.Size / 2, part = p, disc = kind == "well" and 3.4 or kind == "pond" and 7.8 or (kind == "barrel" or kind == "bucket") and 1.38 or nil}
+	return {to = p:GetAttribute("To"), kind = kind, r = p:GetAttribute("R"), at = p.Position, cf = p.CFrame, half = p.Size / 2, part = p, disc = DISC[kind]}
 end
 local movers = {}
 for _, f in root:GetChildren() do
@@ -102,6 +103,26 @@ end
 ---------------------------------------------------------------- everything that moves, and the see-through water in barrels and wells
 local windows, tick = {}, 0
 local BATH = O.places.Bath
+-- In a barrel or a well floats the big bath, as small as a toy, with the duck in the middle. Hop in and you're the small one.
+-- It goes straight into the window: Portal itself only copies what stands right under the water
+local TOY, DEEP = 0.04, 1.75 -- how small, and how far under the water
+local SHOWN = {Tub = true, Duck = true, Beak = true, Eye = true, Foam = true, Soap = true, Sponge = true}
+local function toyBath(view, at)
+	local mid = BATH.center + V(-42, 0, -6)
+	for _, p in BATH.folder:GetChildren() do
+		if SHOWN[p.Name] and p:IsA("BasePart") and (p.Name ~= "Foam" or p.Size.X > 12.5) then
+			local c = p:Clone()
+			c:ClearAllChildren()
+			c.Size = p.Size * TOY
+			c.CFrame = p.CFrame.Rotation + at + (p.Position - mid) * TOY
+			c.Parent = view
+		end
+	end
+	local water = Instance.new("Part") -- the real water is terrain, that can't be copied
+	water.Name, water.Material, water.Color, water.Size = "Water", Enum.Material.SmoothPlastic, rgb(58, 146, 206), V(300, 2, 184) * TOY
+	water.CFrame = CFrame.new(at + (BATH.center - V(0, 1, 0) - mid) * TOY)
+	water.Parent = view
+end
 local shown = "all"
 function O.show(place) -- only the world you're in is really there. From the islands you'd see the others as pale boxes in the sky
 	if place == shown then return end
@@ -139,11 +160,22 @@ function O.update(dt, now, place, eye, char, extra)
 			if d < 46 and not windows[w] then
 				local see = w.to == "Bath" and BATH
 				local at = w.at + V(0, 0.14, 0)
-				windows[w] = Portal.new({part = {Position = at}, side = 1, content = see and {see.folder} or {}, offset = see and see.center + V(-36, 46, 4) - at or V(0, -400, 0),
-					water = see and rgb(84, 190, 214) or rgb(92, 176, 214), ambient = rgb(190, 200, 204), light = V(-0.5, -1, -0.35)})
+				windows[w] = Portal.new({part = {Position = at}, side = 1, content = {}, offset = V(0, -400, 0),
+					water = see and rgb(120, 204, 226) or rgb(92, 176, 214), ambient = rgb(190, 200, 204), light = V(-0.5, -1, -0.35)})
+				if see then
+					toyBath(windows[w].view, at - V(0, 400 + DEEP, 0))
+					windows[w].gui.PixelsPerStud = 50 -- it's small, so it needs to be finer than a puddle
+				end
 				if char then windows[w]:setMe(char, extra) end
 			elseif d > 90 and windows[w] then windows[w]:destroy() windows[w] = nil end
-			if windows[w] then windows[w]:update(dt, now, eye, w.disc, 0.22, false, d < 24, nil) end
+			if windows[w] then
+				local from = eye
+				if w.to == "Bath" then -- from where you usually stand you'd only see the wall in there. So look in a bit more from above
+					local off = (eye - w.at) * flat
+					from = eye - off * (1 - math.min(1, math.max(eye.Y - w.at.Y, 0) * 1.1 / math.max(off.Magnitude, 0.01), 7 * w.disc / math.max(off.Magnitude, 0.01)))
+				end
+				windows[w]:update(dt, now, from, w.disc, 0.22, false, d < 24, nil)
+			end
 		end
 	end
 	for w, p in windows do if ((w.at - eye) * flat).Magnitude > 300 then p:destroy() windows[w] = nil end end

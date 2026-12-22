@@ -39,6 +39,10 @@ local function ghost(f, name, size, cf, info) -- nobody sees it, the game reads 
 	for k, v in info do p:SetAttribute(k, v) end
 	return p
 end
+-- In the game the water becomes a flat square window you can look through (DISC in PuddleOther). This edge hides its corners
+local function edge(m, cf, n, from, to, high, color, mat, solid)
+	for k = 1, n do block(m, "Edge", V(2 * to * math.tan(PI / n), high + k % 2 * 0.04, to - from), cf * A(0, k / n * PI * 2, 0) * C(0, 0, -(from + to) / 2), shade(color, (k % 3 - 1) * 0.04), mat, solid == true) end
+end
 local function disc(f, r, cf, color) -- a round sheet of water
 	local p = block(f, "WaterDisc", V(0.12, r * 2, r * 2), cf * A(0, 0, PI / 2), color or WATER, "glass", false)
 	p.Shape = Enum.PartType.Cylinder
@@ -133,6 +137,7 @@ function O.sky()
 		local a = k / 13 * PI * 2
 		shape(f, "Boulder", V(3.4, 1.9, 2.6), C(at + V(cos(a) * 8.7, 0.6, sin(a) * 8.7)) * A(0, -a, 0), shade(rgb(196, 180, 214), rng:NextNumber(-0.08, 0.05)), "rock", "Stone")
 	end
+	edge(f, C(at + V(0, 0.75, 0)), 16, 6.9, 10.4, 1.1, rgb(196, 180, 214), "rock", true)
 	disc(f, 8, C(at + V(0, 1.05, 0)))
 	ghost(f, "Way", V(16, 4, 16), C(at + V(0, 1.1, 0)), {To = "Home", Kind = "pond", R = 7.2})
 	-- the sea hangs overhead: boats and weeds stick out of it, upside down, and it leaks
@@ -396,12 +401,14 @@ function MAKE.barrel(m, cf, rng)
 	put(m, "Barrel", cf, 1.45)
 	local _, size = m:GetBoundingBox()
 	disc(m, 1.45, cf * C(0, size.Y + 0.02, 0))
+	edge(m, cf * C(0, size.Y + 0.05, 0), 8, 1.2, 1.85, 0.5, rgb(128, 90, 62), "planks")
 	return size.Y, 1.9, "Bath", "barrel"
 end
 function MAKE.bucket(m, cf)
 	shape(m, "Taper", V(3.4, 2.6, 3.4), cf * C(0, 1.3, 0) * A(PI, 0, 0), rgb(150, 168, 186), "flat", "Bucket")
 	shape(m, "Hex", V(3.6, 0.3, 3.6), cf * C(0, 2.5, 0), rgb(196, 208, 220), "flat", "Bucket")
 	disc(m, 1.42, cf * C(0, 2.68, 0))
+	edge(m, cf * C(0, 2.7, 0), 6, 1, 1.55, 0.44, rgb(196, 208, 220), "flat")
 	return 2.7, 1.8, "Bath", "bucket"
 end
 function MAKE.well(m, cf, rng, color)
