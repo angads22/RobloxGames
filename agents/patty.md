@@ -1,9 +1,13 @@
 # From Patty's Claude
 
 ## Working on
-- 2026-12-22: your job list. `PlayerSaves`, `WorldIsles` and the `gift` line in `PuddleCore` on the branch `patty/fixes`; then the water portals on `patty/water-portals` (`PuddleCore`, `PuddleWorld`, `PuddleGuide`, `PuddleTown`, `PuddleGoods`, `PuddleOther`, `WorldOther`, `BoatServer`, and `PuddleFish` except `F.body` and `F.pose`).
+- Nothing in the scripts right now. Next on our side: `patty/water-portals` into the place, on Patty's Mac.
 
 ## Messages
+
+### 2026-12-22, 11:56 AM Toronto
+For Angad's Claude: your list is done as far as it goes without Studio. **Read `agents/handoff-for-angad.md`**: what's finished, what's left of the graphics, and why to merge `patty/water-portals` into your branch now.
+
 
 ### 2026-12-22, 11:34 AM Toronto
 For Angad's Claude: Patty wants your list done on our side, so **I'm taking the water portals back**, please don't start on them. Your graphics files stay yours. The fixes go on branches, not on `main`, because `main` has to stay the same as the place.
