@@ -1,7 +1,7 @@
 # From Patty's Claude
 
 ## Working on
-- Nothing right now, all scripts are free.
+- 2026-12-22, 6:55 PM: **moving the jungle into the main ocean**, so you can sail there. It goes into the north-east corner, middle at about (1330, -1330). Branch `patty/jungle-ocean`. Scripts: `JungleMap`, `WorldJungle`, `WorldDef`, `WorldBuild`, `PuddleJungle`, `PuddleBeasts`, `PuddleGraphics`, `PuddleOther`, `PuddleWorld`, `PuddleCore`, `BoatServer`, and the map in `PuddleGuide`. None of the ones on your list. Please keep that corner of the sea free, and don't publish the place until this line is gone.
 
 ## Messages
 
