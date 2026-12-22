@@ -8,8 +8,9 @@ local sin, cos, min, max, abs, floor, sqrt, noise = math.sin, math.cos, math.min
 local Map = require(RS:WaitForChild("JungleMap"))
 local AT, AWAY, CHUNK = Map.AT, C(0, 8000, 0), 64
 
--- how much, in studs from your eyes. PuddleGraphics changes these
+-- how much: distances in studs from your eyes, thick = the share of the small plants. PuddleGraphics changes these
 P.Q = {full = 120, low = 430, shrub = 170, cover = 85, thick = 1, shade = true, sway = true, dust = true}
+local HURRY, CALM = 0.008, 0.0014 -- seconds of work per frame: when you've just arrived / after that
 
 -- parts of a tree when it's {far away, further off, close}. r = how thick the trunk is, from / to = smallest and biggest
 local KINDS = {
@@ -23,7 +24,7 @@ for name, k in KINDS do
 	if k.near then k[3] = {name} else k[1], k[2], k[3] = {k.far or name .. "_far"}, {name .. "_low_trunk", name .. "_low_crown"}, {name .. "_trunk", name .. "_crown"} end
 end
 
-local kit, folder, cast, touch
+local kit, folder, cast, touch, motes
 local base, mid, pools, sizeOf = {}, {}, {}, {} -- of each model: its size, where its middle is, spare ones. And how big each part is right now
 local chunks, trees, near, queue = {}, {}, {}, {} -- near: chunks with small plants close enough to see
 local walls = {} -- invisible trunks you bump into
@@ -41,7 +42,7 @@ local function add(list, kind, at, up, rng, sink)
 		local side = up:Cross(V(0, 0, 1)).Unit
 		cf = CFrame.fromMatrix(cf.Position, side, up)
 	else cf *= A((rng:NextNumber() - 0.5) * 2 * (k.tilt or 0.1), 0, (rng:NextNumber() - 0.5) * 2 * (k.tilt or 0.1)) end
-	table.insert(list, {k = k, kind = kind, cf = cf * A(0, rng:NextNumber() * 6.283, 0), at = cf.Position, s = s, lod = 0, own = rng:NextNumber() * 6.283, far = 0.86 + rng:NextNumber() * 0.28})
+	table.insert(list, {k = k, kind = kind, cf = cf * A(0, rng:NextNumber() * 6.283, 0), at = cf.Position, s = s, lod = 0, own = rng:NextNumber() * 6.283, far = 0.86 + rng:NextNumber() * 0.28, rank = rng:NextNumber()})
 end
 local function free(at, r) return #workspace:GetPartBoundsInRadius(at + V(0, r * 0.6, 0), r, touch) == 0 end -- no trees through rocks and tents
 local FIRS, FLOWER = {"fir_a", "fir_a", "fir_b", "fir_c"}, {"rhodo", "bush_b", "rhodo", "bush_c"}
@@ -151,7 +152,7 @@ end
 local function want(t, eye) -- which version of it you should see from here. Not back and forth at the border
 	local Q, d = P.Q, (t.at - eye).Magnitude * t.far
 	if t.k.near then
-		return d < Q[t.k.near] * (t.lod > 0 and 1.08 or 1) and 3 or 0
+		return d < Q[t.k.near] * (t.lod > 0 and 1.08 or 1) and t.rank <= Q.thick and 3 or 0
 	end
 	return d < Q.full * (t.lod == 3 and 1.08 or 1) and 3 or d < Q.low * (t.lod == 2 and 1.05 or 1) and 2 or 1
 end
@@ -171,6 +172,13 @@ function P.start(eye, parent)
 	for name, k in KINDS do
 		for i = 1, 3 do for _, n in k[i] or {} do if not base[n] then base[n], mid[n], pools[n] = kit[n].Size, kit[n].PivotOffset:Inverse(), {} end end end
 	end
+	motes = Instance.new("Part") -- motes drifting in the sunlight around you
+	motes.Name, motes.Size, motes.Transparency, motes.Anchored, motes.CanCollide, motes.CanQuery, motes.CanTouch = "Motes", V(76, 26, 76), 1, true, false, false, false
+	local e = Instance.new("ParticleEmitter")
+	e.Texture, e.Rate, e.Lifetime, e.Speed, e.SpreadAngle = "rbxassetid://114899257842520", 26, NumberRange.new(5, 9), NumberRange.new(0.2, 0.9), Vector2.new(180, 180)
+	e.Size, e.Transparency = NumberSequence.new(0.07, 0.11), NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.35), NumberSequenceKeypoint.new(0.7, 0.35), NumberSequenceKeypoint.new(1, 1)})
+	e.Color, e.LightEmission, e.LightInfluence, e.Enabled, e.Parent = ColorSequence.new(rgb(255, 246, 214)), 0.7, 1, P.Q.dust, motes
+	motes.CFrame, motes.Parent = C(eye or AT), folder
 	table.clear(queue)
 	for cx = -704, 704 - CHUNK, CHUNK do
 		for cz = -704, 704 - CHUNK, CHUNK do
@@ -183,15 +191,11 @@ end
 function P.stop()
 	if not folder then return end
 	folder:Destroy()
-	folder = nil
+	folder, motes = nil, nil
 	for _, t in {chunks, trees, near, queue, pools, sizeOf, base, mid, walls, moving} do table.clear(t) end
 end
 local flat = V(1, 0, 1)
--- eye = where you look from, pos = where you stand, most = seconds this may take
-function P.update(dt, now, eye, pos, most)
-	if not folder then return end
-	local stop = os.clock() + (most or 0.0014)
-	-- new pieces of forest, the closest first
+local function grow(eye, stop) -- new pieces of forest, the closest first
 	while #queue > 0 and os.clock() < stop do
 		local c = table.remove(queue)
 		c.trees = {}
@@ -199,19 +203,19 @@ function P.update(dt, now, eye, pos, most)
 		for _, t in c.trees do table.insert(trees, t) set(t, want(t, eye)) end
 		table.insert(chunks, c)
 	end
-	-- small plants only in the pieces around you
+end
+local function around(eye, stop) -- small plants only in the pieces around you
 	local reach = max(P.Q.shrub, P.Q.cover) + 48
 	for _ = 1, 40 do
 		turn = turn % max(#chunks, 1) + 1
 		local c = chunks[turn]
-		if not c then break end
+		if not c then return end
 		local close = ((c.mid - eye) * flat).Magnitude < reach
 		if close and not c.on then
 			if not c.small then
-				if os.clock() > stop then break end
-				c.small, c.cover = {}, {}
-				plantSmall(c.x, c.z, c.small, c.cover)
-				for _, t in c.cover do table.insert(c.small, t) end
+				if os.clock() > stop then return end
+				c.small = {}
+				plantSmall(c.x, c.z, c.small, c.small)
 			end
 			c.on = true
 			table.insert(near, c)
@@ -221,7 +225,8 @@ function P.update(dt, now, eye, pos, most)
 			for _, t in c.small do set(t, 0) end
 		end
 	end
-	-- trees: a few hundred looks per frame
+end
+local function look(now, eye, stop, all) -- which version of each you should see now. A few hundred trees and a sixth of the small ones per frame
 	for _ = 1, min(#trees, 320) do
 		turnNear = turnNear % #trees + 1
 		local t = trees[turnNear]
@@ -232,7 +237,7 @@ function P.update(dt, now, eye, pos, most)
 		end
 	end
 	for i, c in near do
-		if (i + floor(now * 60)) % 6 == 0 or most then
+		if all or (i + floor(now * 60)) % 6 == 0 then
 			for _, t in c.small do
 				local lod = want(t, eye)
 				if lod ~= t.lod then
@@ -242,51 +247,86 @@ function P.update(dt, now, eye, pos, most)
 			end
 		end
 	end
-	-- trunks you can bump into
-	if pos and now > wallAt then
-		wallAt = now + 0.2
-		local n = 0
-		table.clear(moving)
-		for _, t in trees do
-			if t.lod == 3 and t.parts then
-				local d = ((t.at - pos) * flat).Magnitude
-				if d < 46 and n < 40 then
-					n += 1
-					local w = walls[n]
-					if not w then
-						w = Instance.new("Part")
-						w.Shape, w.Anchored, w.Transparency, w.CastShadow, w.CanQuery, w.CanTouch, w.Name, w.Parent = Enum.PartType.Cylinder, true, 1, false, false, false, "Trunk", folder
-						walls[n] = w
-					end
-					local r = t.k.r * t.s * 2
-					w.Size, w.CFrame = V(26, r, r), t.cf * C(0, 11, 0) * A(0, 0, math.pi / 2)
+end
+local function trunks(eye, pos) -- the ones you can bump into, and everything the wind moves
+	local n = 0
+	table.clear(moving)
+	for _, t in trees do
+		if t.lod == 3 and t.parts then
+			if ((t.at - pos) * flat).Magnitude < 46 and n < 40 then
+				n += 1
+				local w = walls[n]
+				if not w then
+					w = Instance.new("Part")
+					w.Shape, w.Anchored, w.Transparency, w.CastShadow, w.CanQuery, w.CanTouch, w.Name, w.Parent = Enum.PartType.Cylinder, true, 1, false, false, false, "Trunk", folder
+					walls[n] = w
 				end
-				if (t.at - eye).Magnitude < 95 then table.insert(moving, t) end
+				local r = t.k.r * t.s * 2
+				w.Size, w.CFrame = V(26, r, r), t.cf * C(0, 11, 0) * A(0, 0, math.pi / 2)
 			end
+			if (t.at - eye).Magnitude < 95 then table.insert(moving, t) end
 		end
-		for i = n + 1, #walls do walls[i].CFrame = AWAY end
-		for _, c in near do for _, t in c.small do if t.parts and (t.at - eye).Magnitude < 55 then table.insert(moving, t) end end end
 	end
-	-- a light wind goes through everything close to you
+	for i = n + 1, #walls do walls[i].CFrame = AWAY end
+	for _, c in near do for _, t in c.small do if t.parts and (t.at - eye).Magnitude < 55 then table.insert(moving, t) end end end
+end
+local function wind(now) -- a light wind goes through everything close to you
+	table.clear(parts) table.clear(frames)
+	for _, t in moving do
+		if t.parts then
+			local gust = 0.55 + 0.45 * sin(now * 0.31 + t.at.X * 0.012 + t.at.Z * 0.009)
+			local k = (t.k.near == "cover" and 0.035 or t.k.near and 0.022 or 0.0045) * gust
+			local bend = A(sin(now * 1.15 + t.own) * k, 0, cos(now * 0.93 + t.own * 1.7) * k)
+			local i = #t.parts -- only the crown, the trunk stands still
+			table.insert(parts, t.parts[i])
+			table.insert(frames, t.cf * bend * t.place[i])
+		end
+	end
+	if #parts > 0 then workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged) end
+end
+-- eye = where you look from, pos = where you stand, most = seconds this may take
+function P.update(dt, now, eye, pos, most)
+	if not folder then return end
+	local busy = #queue > 0
+	local stop = os.clock() + (most or busy and HURRY or CALM)
+	grow(eye, stop)
+	around(eye, stop)
+	look(now, eye, stop, busy or most)
+	if now > wallAt then
+		wallAt = now + 0.2
+		trunks(eye, pos or eye)
+		motes.CFrame = C(eye)
+	end
 	if P.Q.sway and now > swayAt then
 		swayAt = now + 1 / 45
-		table.clear(parts) table.clear(frames)
-		for _, t in moving do
-			if t.parts then
-				local gust = 0.55 + 0.45 * sin(now * 0.31 + t.at.X * 0.012 + t.at.Z * 0.009)
-				local k = (t.k.near == "cover" and 0.035 or t.k.near and 0.022 or 0.0045) * gust
-				local bend = A(sin(now * 1.15 + t.own) * k, 0, cos(now * 0.93 + t.own * 1.7) * k)
-				local i = #t.parts -- only the crown, the trunk stands still
-				table.insert(parts, t.parts[i])
-				table.insert(frames, t.cf * bend * t.place[i])
-			end
-		end
-		if #parts > 0 then workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged) end
+		wind(now)
 	end
+end
+function P.clear(a, b, r) -- is there no tree in the way from a to b? For the animals
+	local d = (b - a) * flat
+	local long = max(d.Magnitude, 0.01)
+	local u = d / long
+	for _, t in trees do
+		if t.k.near then continue end
+		local o = (t.at - a) * flat
+		local k = math.clamp(o:Dot(u), 0, long)
+		if (o - u * k).Magnitude < t.k.r * t.s + r then return false end
+	end
+	return true
+end
+local warmed = false
+function P.warm() -- fetch models and pictures before you get there, or everything is grey at first
+	if warmed then return end
+	warmed = true
+	task.spawn(function()
+		local list = RS:WaitForChild("JungleKit"):GetChildren()
+		for i = 1, #list, 8 do game:GetService("ContentProvider"):PreloadAsync(table.move(list, i, min(i + 7, #list), 1, {})) end
+	end)
 end
 function P.again() -- after a change in how much you want to see
 	for _, t in trees do set(t, 0) end
 	for _, c in chunks do if c.small then for _, t in c.small do set(t, 0) end end end
+	if motes then motes.ParticleEmitter.Enabled = P.Q.dust end
 end
 function P.count()
 	local n = {0, 0, 0}

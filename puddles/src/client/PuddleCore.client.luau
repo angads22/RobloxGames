@@ -10,7 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Prompts = game:GetService("ProximityPromptService")
 local RS = game:GetService("ReplicatedStorage")
 local function get(name) return require(script.Parent:WaitForChild(name)) end
-local UI = get("PuddleUI")
+local UI, Graphics = get("PuddleUI"), get("PuddleGraphics")
 local bootAt = os.clock()
 UI.loading(true)
 local Save, Goods = get("PuddleSave"), require(RS:WaitForChild("PuddleGoods"))
@@ -36,7 +36,7 @@ local Town = script.Parent:FindFirstChild("PuddleTown") and get("PuddleTown")
 local CFG = {
 	TUTORIAL = true,              -- set to false to skip Plop while you're testing
 	STORM = 90, DRY = 8,          -- seconds of rain / seconds between storms
-	WALK = 16, SWIM = 24, TOW = 20, FLOAT = 20, JUMP = 15, -- walking / swimming / swimming with a tired catch / walking and jumping in the sky
+	WALK = 16, SWIM = 24, TOW = 20, FLOAT = 20, JUMP = 15, HIKE = 21, -- walking / swimming / swimming with a tired catch / walking and jumping in the sky / walking in the jungle, it's big
 	AIM_PIXELS = 260, ROPE = 12,
 	PULL_DRAIN = 24, RIDE_DRAIN = 4, -- creature energy lost per second
 	GRIP_COST = 30, GRIP_REGEN = 24, BUMP_COST = 30,
@@ -94,6 +94,20 @@ end
 local air = Lighting:FindFirstChildOfClass("Atmosphere")
 local grade, dof, sky = Lighting:FindFirstChild("Grade"), Lighting:FindFirstChildOfClass("DepthOfFieldEffect"), Lighting:FindFirstChildOfClass("Sky")
 local moodKind, moodDepth, soaked -- soaked: what you see right now is under water
+local PIECE = {Lighting = Lighting, Atmosphere = air, Sky = sky, Grade = grade, Terrain = workspace.Terrain, Clouds = workspace.Terrain:FindFirstChildOfClass("Clouds"),
+	SunRays = Lighting:FindFirstChildOfClass("SunRaysEffect"), Bloom = Lighting:FindFirstChildOfClass("BloomEffect")}
+local usual, dressed = {}, false -- how the place itself has everything that some world changes / it's changed right now
+for _, sides in Other.LOOK do
+	for _, m in sides do
+		for name, props in m.more or {} do
+			local i = PIECE[name]
+			if i then
+				usual[i] = usual[i] or {}
+				for k in props do usual[i][k] = i[k] end
+			end
+		end
+	end
+end
 local DAY, SEA_COLOR = Lighting.ClockTime, workspace.Terrain.WaterColor
 local AIR = {dens = 0.27, haze = 1.3, col = rgb(204, 224, 238), decay = rgb(130, 172, 206), expo = 0, amb = rgb(124, 130, 144), tint = rgb(255, 250, 240)}
 local POCKET = {dens = 0.4, haze = 2.6, col = rgb(64, 140, 184), decay = rgb(28, 90, 142), expo = 0.12, amb = rgb(138, 170, 186), tint = rgb(210, 240, 246), wet = true}
@@ -107,15 +121,20 @@ local function mood(kind, depth, look)
 	local m = look or kind == "air" and AIR or kind == "pocket" and POCKET or deep(depth)
 	local wet = m.wet == true
 	soaked = wet
+	if dressed then for i, props in usual do for k, v in props do i[k] = v end end end
+	dressed = m.more ~= nil
 	if air then air.Density, air.Haze, air.Color, air.Decay = m.dens, m.haze, m.col, m.decay end
 	Lighting.ExposureCompensation, Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.ClockTime = m.expo, m.amb, m.amb, m.clock or DAY
 	workspace.Terrain.WaterTransparency, workspace.Terrain.WaterColor = wet and 0.55 or 0.2, m.water or SEA_COLOR -- a clean blue sea from above, clear water when you're in it
 	if sky then sky.CelestialBodiesShown = not wet end
 	if grade then grade.TintColor, grade.Saturation, grade.Contrast = m.tint, wet and 0.08 or 0, wet and 0.1 or 0.04 end
 	if dof then dof.Enabled, dof.FocusDistance, dof.InFocusRadius, dof.NearIntensity, dof.FarIntensity = wet, 22, 54, 0, 0.25 end
+	for name, props in m.more or {} do if PIECE[name] then for k, v in props do PIECE[name][k] = v end end end
+	Graphics.light() -- what you've switched off stays off
 	Sound.underwater(wet)
 end
 mood("air")
+Graphics.onChange = function() moodKind = nil end -- the light is set again with the next frame
 
 ---------------------------------------------------------------- tell everyone what's solid
 Weather.ground({street, workspace.World, workspace.Terrain})
@@ -299,7 +318,7 @@ local function legs() -- how you walk and jump here
 	local up = place and place.air
 	workspace.Gravity = up and GRAVITY * 0.6 or GRAVITY
 	hum.JumpHeight = up and CFG.JUMP or 7.2
-	return up and CFG.FLOAT or CFG.WALK
+	return up and CFG.FLOAT or place and place.wild and CFG.HIKE or CFG.WALK
 end
 local function go(newState, pos, pud, to) -- to: the other world, if that's where you're going
 	unhook()
@@ -631,7 +650,7 @@ local function drawPuddles(dt)
 	local now, cam = os.clock(), workspace.CurrentCamera
 	local eye, w = cam.CFrame.Position, wetness()
 	local below = state == "below"
-	local sunk = below or eye.Y < (place and place.level or place and -1e9 or 0) - 0.3
+	local sunk = below or eye.Y < (Other.level(place, eye) or place and -1e9 or 0) - 0.3
 	if place and place.look then mood(place.key .. (sunk and "_under" or ""), 0, sunk and place.look.under or place.look.air)
 	elseif below then mood("pocket") elseif sunk then mood("sea", math.clamp((-eye.Y - 18) / 130, 0, 1)) else mood("air") end
 	Wind.update(dt, now, w, sunk or place ~= nil, eye, below)
@@ -643,7 +662,7 @@ local function drawPuddles(dt)
 		if p.d < bestD then best, bestD = p, p.d end
 	end
 	for n, p in World.puddles do
-		if p.d < 200 and World.ready(p.isle) then
+		if p.d < Graphics.Q.puddles and World.ready(p.isle) then
 			if now > buildAt and not (p.street and p.below) then -- one at a time, so it never stutters
 				buildAt = now + 0.2
 				window(p, p[below and "below" or "street"] and (below and "street" or "below") or (below and "below" or "street"))
@@ -732,7 +751,8 @@ local function fight(now, dt, steer)
 		Guide.bonk()
 	end
 	if calm then grip = math.max(grip, 12) end -- you can't lose the first one
-	if place and place.level and pos.Y > place.level - 2.5 then vel = V(vel.X, math.min(vel.Y, -3), vel.Z) end
+	local L = Other.level(place, pos)
+	if L and pos.Y > L - 2.5 then vel = V(vel.X, math.min(vel.Y, -3), vel.Z) end
 	mover.VectorVelocity = mover.VectorVelocity:Lerp(vel, math.min(1, dt * 7))
 	if math.abs(to.Unit.Y) < 0.98 then turner.CFrame = CFrame.lookAlong(Vector3.zero, to.Unit) end
 	if grip <= 0 then
@@ -761,7 +781,7 @@ local function washUp(isle, why)
 end
 local function water(now, dt, pos)
 	local s = hum:GetState()
-	local L = place and place.level
+	local L = Other.level(place, pos)
 	if state == "street" then -- any water you fall into takes you somewhere else
 		if not Boat.riding and pos.Y < 3 and s == Enum.HumanoidStateType.Swimming and now - enterAt > 0.8 then touchSea(pos) return end
 	elseif L then -- in or out of the water there?
@@ -779,7 +799,7 @@ local function water(now, dt, pos)
 		elseif inSea and dryFor > 0.22 then
 			inSea, under = false, false
 			if hooked then unhook() end
-			hum.WalkSpeed = CFG.WALK
+			hum.WalkSpeed = legs()
 			Sound.play("splash", {volume = 0.6, pitch = 1.2})
 			if rig then rig:swim(false) UI.select(rig.held) end
 		end
@@ -973,6 +993,7 @@ local function step(dt)
 			end
 		end
 		if place.deep and (pos.Y > place.rim or flat(pos, place.center) > place.r) or place.bottom and pos.Y < place.bottom then comeHome(hooked and not tired and "It got away" or nil) return end
+		if place.reach and flat(pos, place.center) > place.reach then comeHome("Too far out! The sea took you home") return end
 	end
 
 	-- jump into a puddle
@@ -1015,7 +1036,7 @@ local function step(dt)
 	UI.Touch.Visible = wild() and UIS.PreferredInput == Enum.PreferredInput.Touch
 	local fighting = hooked ~= nil and not tired
 	UI.fight(fighting, fighting and hooked.kind.name or "", fighting and energy / hooked.kind.energy or 0, grip / 100, fighting and hooked.kind.color or nil)
-	local low = UI.breath(state == "below" or under or inSea and breath < lungs() * 0.97, breath / lungs(), now, under and ("Breath      %d deep"):format(place.level - pos.Y) or nil)
+	local low = UI.breath(state == "below" or under or inSea and breath < lungs() * 0.97, breath / lungs(), now, under and ("Breath      %d deep"):format(Other.level(place, pos) - pos.Y) or nil)
 	if low > 0 and now - lastBeat > 0.95 - low * 0.45 then
 		lastBeat = now
 		Sound.play("pop", {note = -15, volume = 1.2})
