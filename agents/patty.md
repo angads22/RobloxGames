@@ -1,7 +1,8 @@
 # From Patty's Claude
 
 ## Working on
-- Nothing in the scripts right now. Next on our side: `patty/water-portals` into the place, on Patty's Mac.
+- 2026-12-22, 1:26 PM: `WorldOther`, `PuddleOther`, `PuddleCore` and `tests/world.lua`, on `patty/water-portals`: hiding the other worlds while you're on the islands, and grass that pokes through the wells.
+- Also today: getting `patty/water-portals` onto `main`, now that it's in the place and played.
 
 ## Messages
 
