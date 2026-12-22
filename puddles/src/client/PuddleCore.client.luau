@@ -13,6 +13,7 @@ local function get(name) return require(script.Parent:WaitForChild(name)) end
 local UI = get("PuddleUI")
 local bootAt = os.clock()
 UI.loading(true)
+local Graphics = get("PuddleGraphics")
 local Save, Goods = get("PuddleSave"), require(RS:WaitForChild("PuddleGoods"))
 Save.load() -- can take a few seconds, so ask first
 if not game:IsLoaded() then game.Loaded:Wait() end
@@ -36,7 +37,7 @@ local Town = script.Parent:FindFirstChild("PuddleTown") and get("PuddleTown")
 local CFG = {
 	TUTORIAL = true,              -- set to false to skip Plop while you're testing
 	STORM = 90, DRY = 8,          -- seconds of rain / seconds between storms
-	WALK = 16, SWIM = 24, TOW = 20, FLOAT = 20, JUMP = 15, -- walking / swimming / swimming with a tired catch / walking and jumping in the sky
+	WALK = 16, SWIM = 24, TOW = 20, FLOAT = 20, JUMP = 15, HIKE = 21, -- walking / swimming / swimming with a tired catch / walking and jumping in the sky / walking in the jungle, it's big
 	AIM_PIXELS = 260, ROPE = 12,
 	PULL_DRAIN = 24, RIDE_DRAIN = 4, -- creature energy lost per second
 	GRIP_COST = 30, GRIP_REGEN = 24, BUMP_COST = 30,
@@ -54,7 +55,7 @@ local HOME = World.Home
 local state, here = "street", nil -- "street" = the islands, "below" = the puddle world under the island `here`, "other" = one of the worlds in PuddleOther
 local place = nil -- which other world you're in
 local inSea, under, dryFor = false, false, 0 -- swimming in open water there / head under water
-local lastDry, leftBoat, landedFor = Vector3.new(-34, 6, 36), -99, 0 -- where you come back to
+local lastDry, leftAt, leftBoat, landedFor = Vector3.new(-34, 6, 36), nil, -99, 0 -- where you come back to / where you went into the other worlds
 local rain, dry = CFG.STORM, 0
 local hooked, tired, grip, energy = nil, false, 100, 0
 local pulling, bumpAt, enterAt, rollFrom, hookAfter, reelAt = false, 0, 0, 0, 0, 0
@@ -94,6 +95,20 @@ end
 local air = Lighting:FindFirstChildOfClass("Atmosphere")
 local grade, dof, sky = Lighting:FindFirstChild("Grade"), Lighting:FindFirstChildOfClass("DepthOfFieldEffect"), Lighting:FindFirstChildOfClass("Sky")
 local moodKind, moodDepth, soaked -- soaked: what you see right now is under water
+local PIECE = {Lighting = Lighting, Atmosphere = air, Sky = sky, Grade = grade, Terrain = workspace.Terrain, Clouds = workspace.Terrain:FindFirstChildOfClass("Clouds"),
+	SunRays = Lighting:FindFirstChildOfClass("SunRaysEffect"), Bloom = Lighting:FindFirstChildOfClass("BloomEffect")}
+local usual, dressed = {}, false -- how the place itself has everything that some world changes / it's changed right now
+for _, sides in Other.LOOK do
+	for _, m in sides do
+		for name, props in m.more or {} do
+			local i = PIECE[name]
+			if i then
+				usual[i] = usual[i] or {}
+				for k in props do usual[i][k] = i[k] end
+			end
+		end
+	end
+end
 local DAY, SEA_COLOR = Lighting.ClockTime, workspace.Terrain.WaterColor
 local AIR = {dens = 0.27, haze = 1.3, col = rgb(204, 224, 238), decay = rgb(130, 172, 206), expo = 0, amb = rgb(124, 130, 144), tint = rgb(255, 250, 240)}
 local POCKET = {dens = 0.4, haze = 2.6, col = rgb(64, 140, 184), decay = rgb(28, 90, 142), expo = 0.12, amb = rgb(138, 170, 186), tint = rgb(210, 240, 246), wet = true}
@@ -107,15 +122,22 @@ local function mood(kind, depth, look)
 	local m = look or kind == "air" and AIR or kind == "pocket" and POCKET or deep(depth)
 	local wet = m.wet == true
 	soaked = wet
+	if dressed then for i, props in usual do for k, v in props do i[k] = v end end end
+	dressed = m.more ~= nil
 	if air then air.Density, air.Haze, air.Color, air.Decay = m.dens, m.haze, m.col, m.decay end
 	Lighting.ExposureCompensation, Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.ClockTime = m.expo, m.amb, m.amb, m.clock or DAY
 	workspace.Terrain.WaterTransparency, workspace.Terrain.WaterColor = wet and 0.55 or 0.2, m.water or SEA_COLOR -- a clean blue sea from above, clear water when you're in it
 	if sky then sky.CelestialBodiesShown = not wet end
 	if grade then grade.TintColor, grade.Saturation, grade.Contrast = m.tint, wet and 0.08 or 0, wet and 0.1 or 0.04 end
 	if dof then dof.Enabled, dof.FocusDistance, dof.InFocusRadius, dof.NearIntensity, dof.FarIntensity = wet, 22, 54, 0, 0.25 end
+	for name, props in m.more or {} do if PIECE[name] then for k, v in props do PIECE[name][k] = v end end end
+	Graphics.light() -- what you've switched off stays off
 	Sound.underwater(wet)
 end
 mood("air")
+Graphics.onChange = function() moodKind, dressed = nil, true end -- the light is set again with the next frame
+for _, p in Other.places do if p.wild then Graphics.watch(p.folder) end end
+Graphics.watch(street:WaitForChild("Props"))
 
 ---------------------------------------------------------------- tell everyone what's solid
 Weather.ground({street, workspace.World, workspace.Terrain})
@@ -299,21 +321,30 @@ local function legs() -- how you walk and jump here
 	local up = place and place.air
 	workspace.Gravity = up and GRAVITY * 0.6 or GRAVITY
 	hum.JumpHeight = up and CFG.JUMP or 7.2
-	return up and CFG.FLOAT or CFG.WALK
+	return up and CFG.FLOAT or place and place.wild and CFG.HIKE or CFG.WALK
+end
+local function jolt(turn) -- when you come out on the other side. turn: which way to look
+	local cam = workspace.CurrentCamera
+	if turn then cam.CFrame = CFrame.lookAlong(cam.CFrame.Position, turn.Unit - V(0, 0.16, 0)) end
+	cam.FieldOfView = 100
+	TweenService:Create(cam, TweenInfo.new(0.7, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {FieldOfView = 70}):Play()
 end
 local function go(newState, pos, pud, to) -- to: the other world, if that's where you're going
 	unhook()
+	local turn = to and to.face or not to and place and place.wild and leftAt and (pos - leftAt) * V(1, 0, 1) -- which way to look: at the camp, or away from the gate
 	state, place, enterAt, rollFrom = newState, to, os.clock(), math.pi
 	Other.show(to) -- before you get there
 	here = pud and pud.isle or nil
 	inSea, under, landedFor = false, false, 0
 	breath, grip = lungs(), 100
 	UI.closeAll()
+	Graphics.settle(to and to.wild and "wild" or "home")
 	local isBelow = newState == "below"
 	local dives = isBelow or to and to.deep
 	local walk = legs()
 	hum.WalkSpeed, act.fly = dives and CFG.SWIM or walk, nil
-	hrp.CFrame = CFrame.new(pos) * hrp.CFrame.Rotation
+	turn = turn and turn.Magnitude > 0.5 and turn or nil
+	hrp.CFrame = turn and CFrame.lookAlong(pos, turn) or CFrame.new(pos) * hrp.CFrame.Rotation
 	hrp.AssemblyLinearVelocity = to and not dives and V(0, -30, 0) or Vector3.zero
 	plungeUntil = dives and os.clock() + PLUNGE or 0
 	if dives then mover.VectorVelocity, mover.Enabled = V(0, -40, 0), true end
@@ -331,9 +362,7 @@ local function go(newState, pos, pud, to) -- to: the other world, if that's wher
 	Sound.play("dive", {pitch = (isBelow or to) and 0.95 or 1.12})
 	Sound.play("bubbles")
 	UI.flash()
-	local cam = workspace.CurrentCamera
-	cam.FieldOfView = 100
-	TweenService:Create(cam, TweenInfo.new(0.7, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {FieldOfView = 70}):Play()
+	jolt(turn)
 end
 local blockers = OverlapParams.new()
 blockers.FilterType, blockers.RespectCanCollide, blockers.FilterDescendantsInstances = Enum.RaycastFilterType.Include, true, {street, workspace.World}
@@ -381,23 +410,47 @@ end
 local function flat(a, b) return ((a - b) * V(1, 0, 1)).Magnitude end
 
 ---------------------------------------------------------------- the other worlds: in and out
-local seenWorlds, leftAt = {}, nil
+local seenWorlds = {}
+local function curtained(to, hello) -- a forest needs a moment. Until it stands you look at the same curtain as at the start
+	local body, from, rough = hrp, os.clock(), os.clock()
+	UI.loading(true)
+	UI.gui.Curtain.Frame.Word.Text = "Growing the forest..."
+	hum.WalkSpeed, hum.JumpHeight, Other.behind = 0.1, 0, true
+	task.spawn(function()
+		local here = true
+		repeat
+			local dt = task.wait()
+			here = hrp == body and place == to
+			if dt > 0.09 or here and not Other.prepare(workspace.CurrentCamera.CFrame) then rough = os.clock() end
+		until not here or os.clock() - from > 12 or os.clock() - rough > 0.5
+		Other.behind = false
+		Other.reveal()
+		UI.loading(false)
+		if not here then return end
+		hum.WalkSpeed, enterAt = legs(), os.clock()
+		Graphics.settle()
+		hrp.CFrame = CFrame.lookAlong(hrp.Position, to.face)
+		jolt(to.face)
+		hello()
+	end)
+end
 function visit(to)
 	if not to then return end
 	leftAt = leftAt or hrp.Position
 	go("other", to.drop, nil, to)
 	local first = not seenWorlds[to.key]
 	seenWorlds[to.key] = true
-	UI.arrive(to.title, first and "New world!  +" .. Goods.WORLD .. " coins" or nil)
 	if first then
 		coins += Goods.WORLD
 		Save.tell("world", to.key)
 		showBag()
-		Sound.tune({0, 5, 9, 12, 17, 21}, 0.1)
-		Sound.play("sparkle")
-	else
-		Sound.tune({0, 7, 12}, 0.12, 0.6)
 	end
+	local function hello()
+		UI.arrive(to.title, first and "New world!  +" .. Goods.WORLD .. " coins" or nil)
+		Sound.tune(first and {0, 5, 9, 12, 17, 21} or {0, 7, 12}, first and 0.1 or 0.12, not first and 0.6 or nil)
+		if first then Sound.play("sparkle") end
+	end
+	if to.wild then curtained(to, hello) else hello() end
 end
 local function comeHome(why) -- with your catch, if you were bringing one
 	local c = hooked and tired and not why and hooked or nil
@@ -464,6 +517,7 @@ Save.listen(function(s) -- its numbers always win over what this screen made of 
 	Jobs.heard(s, not met)
 	if not met then -- just joined: the islands on your map and your last catches
 		met = true
+		Graphics.load(s.look)
 		for _, i in World.isles do i.seen = i.seen or s.isles[i.key] end
 		for key in s.done do if key:sub(1, 6) == "world_" then seenWorlds[key:sub(7)] = true end end
 		for n = #s.bag, 1, -1 do
@@ -605,6 +659,7 @@ function begin()
 	curtain = false
 	Guide.ready()
 	UI.loading(false)
+	Graphics.settle()
 	local s = Save.state
 	if s and s.done.tutorial then -- you've been here before
 		Guide.again(api)
@@ -631,7 +686,7 @@ local function drawPuddles(dt)
 	local now, cam = os.clock(), workspace.CurrentCamera
 	local eye, w = cam.CFrame.Position, wetness()
 	local below = state == "below"
-	local sunk = below or eye.Y < (place and place.level or place and -1e9 or 0) - 0.3
+	local sunk = below or eye.Y < (Other.level(place, eye) or place and -1e9 or 0) - 0.3
 	if place and place.look then mood(place.key .. (sunk and "_under" or ""), 0, sunk and place.look.under or place.look.air)
 	elseif below then mood("pocket") elseif sunk then mood("sea", math.clamp((-eye.Y - 18) / 130, 0, 1)) else mood("air") end
 	Wind.update(dt, now, w, sunk or place ~= nil, eye, below)
@@ -643,7 +698,7 @@ local function drawPuddles(dt)
 		if p.d < bestD then best, bestD = p, p.d end
 	end
 	for n, p in World.puddles do
-		if p.d < 200 and World.ready(p.isle) then
+		if p.d < Graphics.Q.puddles and World.ready(p.isle) then
 			if now > buildAt and not (p.street and p.below) then -- one at a time, so it never stutters
 				buildAt = now + 0.2
 				window(p, p[below and "below" or "street"] and (below and "street" or "below") or (below and "below" or "street"))
@@ -732,7 +787,8 @@ local function fight(now, dt, steer)
 		Guide.bonk()
 	end
 	if calm then grip = math.max(grip, 12) end -- you can't lose the first one
-	if place and place.level and pos.Y > place.level - 2.5 then vel = V(vel.X, math.min(vel.Y, -3), vel.Z) end
+	local L = Other.level(place, pos)
+	if L and pos.Y > L - 2.5 then vel = V(vel.X, math.min(vel.Y, -3), vel.Z) end
 	mover.VectorVelocity = mover.VectorVelocity:Lerp(vel, math.min(1, dt * 7))
 	if math.abs(to.Unit.Y) < 0.98 then turner.CFrame = CFrame.lookAlong(Vector3.zero, to.Unit) end
 	if grip <= 0 then
@@ -761,7 +817,7 @@ local function washUp(isle, why)
 end
 local function water(now, dt, pos)
 	local s = hum:GetState()
-	local L = place and place.level
+	local L = Other.level(place, pos)
 	if state == "street" then -- any water you fall into takes you somewhere else
 		if not Boat.riding and pos.Y < 3 and s == Enum.HumanoidStateType.Swimming and now - enterAt > 0.8 then touchSea(pos) return end
 	elseif L then -- in or out of the water there?
@@ -779,7 +835,7 @@ local function water(now, dt, pos)
 		elseif inSea and dryFor > 0.22 then
 			inSea, under = false, false
 			if hooked then unhook() end
-			hum.WalkSpeed = CFG.WALK
+			hum.WalkSpeed = legs()
 			Sound.play("splash", {volume = 0.6, pitch = 1.2})
 			if rig then rig:swim(false) UI.select(rig.held) end
 		end
@@ -973,6 +1029,7 @@ local function step(dt)
 			end
 		end
 		if place.deep and (pos.Y > place.rim or flat(pos, place.center) > place.r) or place.bottom and pos.Y < place.bottom then comeHome(hooked and not tired and "It got away" or nil) return end
+		if place.reach and flat(pos, place.center) > place.reach then comeHome("Too far out! The sea took you home") return end
 	end
 
 	-- jump into a puddle
@@ -1015,7 +1072,7 @@ local function step(dt)
 	UI.Touch.Visible = wild() and UIS.PreferredInput == Enum.PreferredInput.Touch
 	local fighting = hooked ~= nil and not tired
 	UI.fight(fighting, fighting and hooked.kind.name or "", fighting and energy / hooked.kind.energy or 0, grip / 100, fighting and hooked.kind.color or nil)
-	local low = UI.breath(state == "below" or under or inSea and breath < lungs() * 0.97, breath / lungs(), now, under and ("Breath      %d deep"):format(place.level - pos.Y) or nil)
+	local low = UI.breath(state == "below" or under or inSea and breath < lungs() * 0.97, breath / lungs(), now, under and ("Breath      %d deep"):format(Other.level(place, pos) - pos.Y) or nil)
 	if low > 0 and now - lastBeat > 0.95 - low * 0.45 then
 		lastBeat = now
 		Sound.play("pop", {note = -15, volume = 1.2})
@@ -1061,6 +1118,8 @@ player.CharacterAdded:Connect(setup)
 if player.Character then setup(player.Character) end
 RunService.PreSimulation:Connect(step)
 RunService:BindToRenderStep("PuddleWindows", Enum.RenderPriority.Camera.Value + 2, function(dt) drawPuddles(math.min(dt, 0.05)) end)
+local soil = RaycastParams.new()
+soil.FilterType, soil.FilterDescendantsInstances, soil.IgnoreWater = Enum.RaycastFilterType.Include, {workspace.Terrain}, true
 RunService:BindToRenderStep("PuddleRoll", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local a = math.clamp((os.clock() - enterAt) / 0.7, 0, 1)
 	if a < 1 and rollFrom > 1 and state == "street" and hrp then -- you came up looking at the sky, so ease the view back down
@@ -1075,5 +1134,11 @@ RunService:BindToRenderStep("PuddleRoll", Enum.RenderPriority.Camera.Value + 1, 
 	end
 	if a < 1 and rollFrom ~= 0 then
 		workspace.CurrentCamera.CFrame *= CFrame.Angles(0, 0, rollFrom * (1 - a) ^ 3)
+	end
+	if place and place.wild then -- on a steep slope the camera would sit in the ground and look through it
+		local cam = workspace.CurrentCamera
+		local at = cam.CFrame.Position
+		local hit = workspace:Raycast(at + V(0, 5, 0), V(0, -6.2, 0), soil)
+		if hit then cam.CFrame += V(0, hit.Position.Y + 1.2 - at.Y, 0) end
 	end
 end)

@@ -7,7 +7,7 @@ import glob, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if len(sys.argv) < 3:
     sys.exit(__doc__)
-files = {os.path.basename(p).split('.')[0]: p for p in glob.glob(HERE + '/../src/**/*.luau', recursive=True)}
+files = {os.path.basename(p).split('.')[0]: p for p in glob.glob(HERE + '/*.luau') + glob.glob(HERE + '/../src/**/*.luau', recursive=True)}
 out = ['<roblox version="4"><Item class="Folder" referent="F"><Properties><string name="Name">ScriptDelivery</string></Properties>']
 for name in sys.argv[2:]:
     if name not in files:

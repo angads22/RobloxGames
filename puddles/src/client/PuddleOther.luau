@@ -1,19 +1,30 @@
 -- The other worlds behind the water: where they are, how they look, which water leads where, and how you fly in the sky.
--- The places themselves are built by ServerStorage.WorldOther. PuddleCore decides when you travel.
+-- The places themselves are built by ServerStorage.WorldOther and WorldJungle. PuddleCore decides when you travel.
 local O = {places = {}, ways = {}, chests = {}}
 local V, A, rgb = Vector3.new, CFrame.Angles, Color3.fromRGB
 local World = require(script.Parent:WaitForChild("PuddleWorld"))
 local Portal = require(script.Parent:WaitForChild("PuddlePortal"))
+local Jungle, Beasts = require(script.Parent:WaitForChild("PuddleJungle")), require(script.Parent:WaitForChild("PuddleBeasts"))
+local Map = require(game:GetService("ReplicatedStorage"):WaitForChild("JungleMap"))
 local root = workspace:WaitForChild("Worlds")
 local flat = V(1, 0, 1)
 
 ---------------------------------------------------------------- how each world looks. clock = time of day, tint = colour over everything
+-- more = anything else in Lighting or the terrain. PuddleCore puts it back when you leave
+local WILD = {
+	Lighting = {Brightness = 3.3, OutdoorAmbient = rgb(132, 134, 108), EnvironmentDiffuseScale = 0.35, EnvironmentSpecularScale = 0.7, ShadowSoftness = 0.35},
+	Atmosphere = {Glare = 0.5, Offset = 0.05}, Sky = {SunAngularSize = 5}, SunRays = {Enabled = true, Intensity = 0.14, Spread = 0.85}, Bloom = {Enabled = true, Intensity = 0.55, Size = 30, Threshold = 1.5},
+	Grade = {Contrast = 0.1, Saturation = 0.05}, Clouds = {Enabled = true, Cover = 0.6, Density = 0.2, Color = rgb(255, 255, 255)},
+	Terrain = {WaterColor = rgb(48, 78, 68), WaterTransparency = 0.7, WaterReflectance = 0.45, WaterWaveSize = 0.05, WaterWaveSpeed = 7},
+}
 O.LOOK = {
 	Sky = {air = {dens = 0.3, haze = 2.4, col = rgb(255, 214, 198), decay = rgb(238, 150, 160), expo = 0.08, amb = rgb(168, 140, 160), tint = rgb(255, 242, 236), clock = 17.1}},
 	Bath = {air = {dens = 0.2, haze = 0.8, col = rgb(226, 244, 246), decay = rgb(170, 214, 218), expo = 0.1, amb = rgb(176, 186, 190), tint = rgb(255, 252, 246), clock = 11},
 		under = {dens = 0.34, haze = 2, col = rgb(150, 222, 232), decay = rgb(86, 176, 200), expo = 0.14, amb = rgb(168, 200, 206), tint = rgb(226, 250, 252), clock = 11, wet = true}},
 	Glow = {air = {dens = 0.32, haze = 1.6, col = rgb(56, 74, 138), decay = rgb(28, 34, 82), expo = 0.3, amb = rgb(84, 92, 146), tint = rgb(226, 236, 255), clock = 0.4},
 		under = {dens = 0.42, haze = 2.4, col = rgb(30, 92, 142), decay = rgb(16, 40, 92), expo = 0.3, amb = rgb(84, 128, 168), tint = rgb(206, 236, 255), clock = 0.4, wet = true}},
+	Jungle = {air = {dens = 0.31, haze = 2, col = rgb(222, 226, 210), decay = rgb(158, 168, 150), expo = 0.18, amb = rgb(96, 98, 80), tint = rgb(255, 248, 232), clock = 9.3, more = WILD},
+		under = {dens = 0.5, haze = 2.6, col = rgb(92, 134, 112), decay = rgb(38, 72, 62), expo = 0.05, amb = rgb(104, 124, 108), tint = rgb(222, 242, 228), clock = 9.3, wet = true, more = WILD}},
 }
 -- the thin tone behind everything you hear there: {loop, how loud, pitch}
 O.HUM = {Sky = {"sea", 0.4, 0.7}, Bath = {"rain", 0.1, 0.9}, Glow = {"rain", 0.62, 0.72}}
@@ -27,8 +38,8 @@ end
 local movers = {}
 for _, f in root:GetChildren() do
 	local p = {key = f.Name, title = f:GetAttribute("Title"), note = f:GetAttribute("Note"), center = f:GetAttribute("Center"), drop = f:GetAttribute("Drop"), bottom = f:GetAttribute("Bottom"),
-		level = f:GetAttribute("Level"), air = f:GetAttribute("Air") == true, look = O.LOOK[f.Name], folder = f, ways = {}, lifts = {}}
-	p.den = {key = f.Name, min = f:GetAttribute("DenMin"), max = f:GetAttribute("DenMax")}
+		level = f:GetAttribute("Level"), air = f:GetAttribute("Air") == true, wild = f:GetAttribute("Wild") == true, reach = f:GetAttribute("Reach"), face = f:GetAttribute("Face"), look = O.LOOK[f.Name], folder = f, ways = {}, lifts = {}}
+	p.den = f:GetAttribute("DenMin") and {key = f.Name, min = f:GetAttribute("DenMin"), max = f:GetAttribute("DenMax")} or nil -- where fish live, if there are any
 	movers[p.key] = {}
 	for _, d in f:GetDescendants() do
 		local n = d.Name
@@ -62,6 +73,9 @@ function O.hole(h)
 	end
 	return h.place
 end
+
+-- how high the water stands where you are. nil: that world has none
+function O.level(place, at) return place and (place.wild and Map.level(at) or place.level) end
 
 -- are you in this water?
 function O.inside(w, pos)
@@ -128,10 +142,23 @@ function O.show(place) -- only the world you're in is really there. From the isl
 	if place == shown then return end
 	shown = place
 	for _, p in O.places do p.folder.Parent = p == place and root or nil end
+	if place and place.wild then
+		Jungle.warm()
+		Jungle.start(place.drop)
+		Beasts.start(place)
+	else
+		Jungle.stop()
+		Beasts.stop()
+	end
 end
 function O.update(dt, now, place, eye, char, extra)
 	tick += 1
 	O.show(place)
+	if place and place.wild then
+		local pos = char and char.PrimaryPart and char.PrimaryPart.Position or eye
+		Jungle.update(dt, now, eye, pos, O.behind and 0.025 or nil)
+		Beasts.update(dt, now, eye, pos)
+	end
 	if place and movers[place.key] then
 		for _, m in movers[place.key] do
 			local p = m.p
@@ -155,6 +182,7 @@ function O.update(dt, now, place, eye, char, extra)
 		for _, c in curtains do if (c.at - eye).Magnitude < 160 then c.p.CFrame = c.cf * CFrame.new(math.sin(now * 3 + c.own) * 0.07, 0, math.sin(now * 2.3 + c.own * 2) * 0.14) end end
 	end
 	for _, w in place and place.ways or O.ways do
+		if w.to == "Jungle" and tick % 30 == 0 and (w.at - eye).Magnitude < 45 then Jungle.warm() end -- not for everybody: it's a lot to fetch
 		if w.disc then
 			local d = (w.at - eye).Magnitude
 			if d < 46 and not windows[w] then
@@ -180,6 +208,8 @@ function O.update(dt, now, place, eye, char, extra)
 	end
 	for w, p in windows do if ((w.at - eye) * flat).Magnitude > 300 then p:destroy() windows[w] = nil end end
 end
+-- while the curtain is up in front of the jungle: prepare says when everything stands. behind = nobody sees it, so it may take longer per frame
+O.behind, O.prepare, O.reveal = false, Jungle.prepare, Jungle.reveal
 function O.dressed(char, extra) for _, p in windows do p:setMe(char, extra) end end -- your reflection has new clothes
 function O.splash(w) if windows[w] then windows[w]:burst() end end
 return O

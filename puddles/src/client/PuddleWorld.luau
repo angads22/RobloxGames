@@ -175,7 +175,7 @@ local function build(c)
 	local l = Instance.new("PointLight")
 	l.Color, l.Range, l.Brightness, l.Parent = Color3.fromRGB(255, 214, 110), 22, 1.4, m.Core
 	local pr = Instance.new("ProximityPrompt")
-	pr.Name, pr.ActionText, pr.ObjectText, pr.HoldDuration, pr.MaxActivationDistance, pr.RequiresLineOfSight, pr.Enabled = "OpenChest", "Open", "Sunken chest", 0.35, 13, false, not c.open
+	pr.Name, pr.ActionText, pr.ObjectText, pr.HoldDuration, pr.MaxActivationDistance, pr.RequiresLineOfSight, pr.Enabled = "OpenChest", "Open", c.at.Y > 2990 and "Old chest" or "Sunken chest", 0.35, 13, false, not c.open
 	pr.Parent = m.Core
 	pr.Triggered:Connect(function()
 		if c.open then return end
