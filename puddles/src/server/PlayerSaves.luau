@@ -2,11 +2,12 @@
 -- Saving works as soon as the game is on Roblox. To try it in Studio too: File > Experience Settings > Security > Enable Studio Access to API Services.
 -- Prices and rewards are in ReplicatedStorage.PuddleGoods.
 local FRESH = false -- true: in Studio you start as a brand-new player every time, and nothing is kept
+local MOST = 4000 -- coins from fish and chests in ten minutes
 local EVERY = 120 -- seconds between saves. It also saves when someone leaves
 local Players, RS = game:GetService("Players"), game:GetService("ReplicatedStorage")
 local Goods = require(RS:WaitForChild("PuddleGoods"))
 local boats, studio = RS:WaitForChild("Boats"), game:GetService("RunService"):IsStudio()
-local ME = game:GetService("HttpService"):GenerateGUID(false) -- this server's name. It goes on every save it has open, so two servers never write the same one
+local Http = game:GetService("HttpService")
 local Saves, live, leaving = {}, {}, 0
 
 local store, why = nil, "FRESH is on"
@@ -35,10 +36,10 @@ local function fetch(p)
 		local ok, err = pcall(function()
 			store:UpdateAsync(p.key, function(old)
 				local lock = type(old) == "table" and old.lock
-				got, busy = nil, lock and lock.id ~= ME and os.time() - lock.at < 300 and waited < 12 -- the server you just left is still writing
+				got, busy = nil, lock and lock.id ~= p.me and os.time() - lock.at < 300 and waited < 12 -- the server you just left is still writing
 				if busy then return nil end
 				got = tidy(old)
-				got.lock = {id = ME, at = os.time()}
+				got.lock = {id = p.me, at = os.time()}
 				return got, {p.id}
 			end)
 		end)
@@ -61,9 +62,9 @@ local function save(p, bye) -- bye: they left, so our name comes off
 		local lost
 		local ok, err = pcall(function()
 			store:UpdateAsync(p.key, function(old)
-				lost = type(old) ~= "table" or not old.lock or old.lock.id ~= ME -- another server opened it after us, so that one is newer
+				lost = type(old) ~= "table" or not old.lock or old.lock.id ~= p.me -- another server opened it after us, so that one is newer
 				if lost then return nil end
-				p.data.lock = not bye and {id = ME, at = os.time()} or nil
+				p.data.lock = not bye and {id = p.me, at = os.time()} or nil
 				return p.data, {p.id}
 			end)
 		end)
@@ -98,19 +99,28 @@ local function rested(p, what, gap) -- at least `gap` seconds since the last tim
 	p.last[what] = now
 	return true
 end
+local function pay(p, n) -- for what the screen says you found: there's a most you can earn in ten minutes, more than anybody makes by playing
+	local now, sum = os.clock(), 0
+	for i = #p.earned, 1, -1 do
+		if now - p.earned[i][1] > 600 then table.remove(p.earned, i) else sum += p.earned[i][2] end
+	end
+	n = math.clamp(MOST - sum, 0, n)
+	if n > 0 then table.insert(p.earned, {now, n}) end
+	p.data.coins += n
+end
 local function between(n, a, b) return type(n) == "number" and n >= a and n <= b end
 local RULES = {}
 function RULES.catch(p, name, kg)
 	local k = type(name) == "string" and Goods.FISH[name]
 	if not k or not between(kg, k.kg[1], k.kg[2]) or not rested(p, "catch", k.energy / 45) then return end -- nobody tires a fish out faster than that
 	local bag = p.data.bag
-	p.data.coins += Goods.worth(k, kg)
+	pay(p, Goods.worth(k, kg))
 	table.insert(bag, 1, {name = name, kg = math.round(kg * 10) / 10})
 	if #bag > Goods.BAG then table.remove(bag) end
 end
 function RULES.chest(p, at, worth)
 	if typeof(at) ~= "Vector3" or at.Y > -9 or not between(worth, 1, 90) or not near(p, at, 40) then return end
-	if rested(p, "chest", 1.5) and rested(p, ("%d %d"):format(at.X // 8, at.Z // 8), 170) then p.data.coins += math.round(worth) end
+	if rested(p, "chest", 1.5) and rested(p, ("%d %d"):format(at.X // 8, at.Z // 8), 170) then pay(p, math.round(worth)) end
 end
 function RULES.isle(p, key)
 	local f = type(key) == "string" and key ~= "Home" and workspace.World:FindFirstChild(key)
@@ -148,7 +158,7 @@ ask.Name, ask.Parent = "SaveRemote", RS
 ask.OnServerInvoke = function(player, what, ...)
 	while player.Parent and not (live[player] and live[player].data) do task.wait(0.1) end -- still opening the save
 	local p = live[player]
-	if not p or p.waiting > 20 then return nil end -- nobody does that much at once
+	if not p or not p.data or p.waiting > 20 then return nil end -- nobody does that much at once
 	if RULES[what] then
 		p.waiting += 1
 		while p.asking do task.wait() end -- one thing after the other
@@ -178,7 +188,7 @@ local function leave(player)
 end
 local function join(player)
 	if live[player] then return end
-	local p = {player = player, id = player.UserId, key = "User_" .. player.UserId, last = {}, waiting = 0, kept = false}
+	local p = {player = player, id = player.UserId, key = "User_" .. player.UserId, last = {}, waiting = 0, kept = false, earned = {}, me = Http:GenerateGUID(false)} -- me: the name of this visit. It goes on the save while it's open, so no other server or visit writes it too
 	live[player] = p
 	local data, err
 	if store then data, err = fetch(p) end

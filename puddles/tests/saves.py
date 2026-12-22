@@ -23,8 +23,8 @@ function SERVER(o) -- one Roblox server
 	local b = Instance.new("Folder") b.Name = "Boats" b.Parent = rs
 	for n, p in pairs({Driftwood = 0, Upbrella = 120, Stormchaser = 400}) do local m = Instance.new("Model") m.Name = n m:SetAttribute("Price", p) m.Parent = b end
 	id = id + 1
-	local name = "server" .. id
-	local svc = {Players = players, ReplicatedStorage = rs, RunService = {IsStudio = function() return o.studio == true end}, HttpService = {GenerateGUID = function() return name end},
+	local name, guid = "server" .. id, 0
+	local svc = {Players = players, ReplicatedStorage = rs, RunService = {IsStudio = function() return o.studio == true end}, HttpService = {GenerateGUID = function() guid = guid + 1 return name .. "-" .. guid end},
 		DataStoreService = {GetDataStore = function(_, n, scope) s.scope = scope if o.unpublished then error("You must publish this place to the web to access DataStore.", 0) end return {UpdateAsync = function(_, ...) if s.dead then coroutine.yield() end return STORE.UpdateAsync(STORE, ...) end} end}}
 	local env = setmetatable({game = {GetService = function(_, n) return svc[n] end, BindToClose = function(_, f) s.closers[#s.closers + 1] = f end},
 		require = function() return GOODSLIST end, workspace = {World = setmetatable({FindFirstChild = function(_, n) return WORLD:FindFirstChild(n) end}, {__index = function(_, n) return WORLD:FindFirstChild(n) end})},
@@ -100,6 +100,15 @@ local a, b = SERVER(), SERVER() local p = a.join(5) STEP(0.5) a.say(p, "catch", 
 STORE.wait = 3 a.leave(p) STEP(0.1) STORE.wait = 0.2 local q = b.join(5) local got = b.ask(q, "load")
 STEP(1.5) check("still waiting", select(2, got()), false) STEP(4) check("got the newest", got() and got().coins, 78)
 b.leave(q) STEP(1) check("closed", STORE.data.User_5.lock, nil)''')
+t('leaving and coming straight back to the same server','''
+local s = SERVER() local p = s.join(5) STEP(0.5) s.say(p, "catch", "Stormray", 46)
+STORE.wait = 3 s.leave(p) STEP(0.1) STORE.wait = 0.2 local q = s.join(5) STEP(6) check("got the newest", s.say(q, "load").coins, 78)
+STEP(3) s.say(q, "catch", "Stormray", 18) s.leave(q) STEP(1) check("second visit saved", STORE.data.User_5.coins, 78 + 42) check("closed", STORE.data.User_5.lock, nil)''')
+t('asking while leaving before it opened','''
+local s = SERVER() STORE.wait = 1 local p = s.join(3) STEP(0.2) local f = s.ask(p, "load") STEP(0.1) s.leave(p) STEP(3) local a, done = f() check("answered", done, true) check("with nothing", a, nil)''')
+t('a cheater who never stops','''
+local s = SERVER() local p = s.join(3) STEP(0.5) for k = 1, 90 do s.say(p, "catch", "Old Trenchlight", 160) STEP(6) end check("stops at the most", s.say(p, "load").coins, 4000)
+STEP(601) s.say(p, "catch", "Old Trenchlight", 160) check("later it pays again", s.say(p, "load").coins, 4234)''')
 t('the old server crashed','''
 local a, b = SERVER(), SERVER() local p = a.join(5) STEP(0.5) a.say(p, "catch", "Stormray", 46) STEP(125) check("saved by itself", STORE.data.User_5.coins, 78)
 a.dead = true a.say(p, "catch", "Stormray", 46) -- lost: the server dies here without saving
@@ -107,7 +116,7 @@ p.Parent = nil local q = b.join(5) local got = b.ask(q, "load") local n = 0 whil
 print("   opened after " .. n .. " s") check("old save", got().coins, 78) check("not failed", got().failed, false) STEP(3) b.say(q, "catch", "Stormray", 18) 
 a.dead = false a.players.PlayerRemoving:Fire(p) STEP(2) b.leave(q) STEP(1) check("the dead one can't overwrite", STORE.data.User_5.coins, 78 + 42)''')
 t('a crash long ago','''
-local a, b = SERVER(), SERVER() local p = a.join(5) STEP(1) p.Parent = nil STEP(400) STORE.data.User_5.lock.at = os.time() - 301 local q = b.join(5) STEP(0.5) check("no waiting", b.say(q, "load").coins, 0)''')
+local a, b = SERVER(), SERVER() local p = a.join(5) STEP(1) p.Parent = nil a.dead = true STEP(400) STORE.data.User_5.lock.at = os.time() - 301 local q = b.join(5) STEP(0.5) check("no waiting", b.say(q, "load").coins, 0)''')
 t('the old server comes back after the new one closed','''
 local a, b = SERVER(), SERVER() local p = a.join(5) STEP(0.5) a.say(p, "catch", "Stormray", 46) p.Parent = nil a.dead = true
 local q = b.join(5) STEP(14) b.say(q, "catch", "Stormray", 18) b.leave(q) STEP(1) check("new save", STORE.data.User_5.coins, 42)

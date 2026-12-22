@@ -478,7 +478,7 @@ local api = {
 	noDive = function(on) noDive = on end,
 	noShops = function(on) for _, i in World.isles do if i.prompt then i.prompt.Enabled = not on end end end,
 	coins = function(n) coins += n Save.tell("tutorial") showBag() end,
-	gift = function() if not Boat.have.Driftwood then Boat.have.Driftwood, boatDue = true, true Save.tell("gift") end end,
+	gift = function() if not Boat.have.Driftwood then Boat.have.Driftwood = true Save.tell("gift") end boatDue = not Boat.alive() end, -- back after leaving halfway: you own it, but it still has to come
 	boatAt = function() return Boat.alive() and Boat.model.PrimaryPart.Position or nil end,
 	tameFish = function(at)
 		Fish.setZone(HOME.den, at)
