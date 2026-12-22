@@ -40,11 +40,12 @@ function stub(name) return setmetatable({}, {__index = function(t, k) local f = 
 local scripts = PLAYER.PlayerScripts
 do -- the save server's surroundings
 	local g = Instance.new("ModuleScript") g.Name = "PuddleGoods" g.Parent = RS
+	local j = Instance.new("ModuleScript") j.Name = "JungleMap" j.Parent = RS
 	local s = Instance.new("ModuleScript") s.Name = "PlayerSaves" s.Parent = game:GetService("ServerScriptService")
 	METHODS({GetPlayers = function() return {PLAYER} end, GenerateGUID = function() return "this one" end, GetDataStore = function() if UNPUBLISHED then error("You must publish this place to the web to access DataStore.", 0) end return STORE end, BindToClose = function(_, f) CLOSE = f end})
 end
 for name in pairs(SRC) do if name:match("^Puddle") then local m = Instance.new("ModuleScript") m.Name = name m.Parent = scripts end end
-for _, n in ipairs({"PuddleSound", "PuddleWeather", "PuddleRig", "PuddleInput"}) do if not scripts:FindFirstChild(n) then local m = Instance.new("ModuleScript") m.Name = n m.Parent = scripts end end
+for _, n in ipairs({"PuddleSound", "PuddleWeather", "PuddleRig", "PuddleInput", "PuddleJungle", "PuddleBeasts"}) do if not scripts:FindFirstChild(n) then local m = Instance.new("ModuleScript") m.Name = n m.Parent = scripts end end
 local old = require
 function require(m)
 	if cache[m] then return cache[m] end
@@ -58,7 +59,7 @@ function require(m)
 		assert(f, e)
 		r = f()
 	end
-	if m.Name:match("^Puddle") then cache[m] = r end
+	if m.Name:match("^Puddle") or m.Name == "JungleMap" then cache[m] = r end
 	return r
 end
 Random = {new = function(seed) return require(SS.WorldDef).random(seed or 7) end}

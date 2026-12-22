@@ -16,6 +16,28 @@ kit._auto = KITAUTO
 part(test.Street, "Tank", V(7, 4, 5), C(-6, 6.9, 48), rgb(190, 230, 240)) -- the fish tank
 local I = require(SS.WorldIsles)
 LOG = I.all() .. "\n" .. tostring(require(SS.WorldTown).build()) .. "\n" .. require(SS.WorldOther).all()
+-- the jungle: only the ledges you stand on. The real one is far too big for the stand-in
+local Map = require(RS.JungleMap)
+do
+	local j, AT = Instance.new("Folder"), Map.AT
+	j.Name = "Jungle"
+	for k, v in pairs({Title = "The Jungle", Note = "Follow the path to the camp", Center = AT, Drop = AT + V(109.6, 23.5, 295.9), Face = V(-0.5, 0, -0.87), Bottom = AT.Y - 60, Level = AT.Y, Reach = 900, Wild = true}) do j:SetAttribute(k, v) end
+	local function gate(parent, cf, to)
+		local w = part(parent, "Way", V(11, 13, 4), cf * C(0, 6, 1.2)) w.CanCollide, w.Transparency = false, 1
+		w:SetAttribute("To", to) w:SetAttribute("Kind", "fall") w:SetAttribute("R", 8)
+	end
+	part(j, "Ground", V(70, 4, 70), C(AT + V(108, 18.5, 296)))
+	gate(j, C(AT + V(128, 20.5, 308)) * A(0, 0.98, 0), "Home")
+	for _, s in ipairs({{-46, 31, -192, 70}, {-60, 112.7, -262, 60}, {346, 28, -86, 45}, {-206, 12.4, 176, 45}, {181, 65, 150, 40}}) do
+		part(j, "Ground", V(24, 4, 24), C(AT + V(s[1], s[2] - 2, s[3])))
+		local p = part(j, "ChestSpot", V(2, 1, 2), C(AT + V(s[1], s[2], s[3]))) p.CanCollide, p.Transparency = false, 1
+		p:SetAttribute("Worth", s[4])
+	end
+	j.Parent = workspace.Worlds
+	local g = Instance.new("Folder") g.Name = "JungleGate"
+	gate(g, C(34, 1.8, -34) * A(0, 2.4, 0), "Jungle") -- not where it really stands: here the other ways in are somewhere else, and this one needs its distance to them
+	g.Parent = test.Street:FindFirstChild("Props") or test.Street
+end
 local bathAt, glowAt = workspace.Worlds.Bath:GetAttribute("Center"), workspace.Worlds.Glow:GetAttribute("Center") -- the game hides the worlds you're not in
 local prop = Instance.new("Folder") -- what the island keeps for its people
 for _, n in ipairs({"Pull", "Umbrella", "Map"}) do
@@ -94,6 +116,7 @@ RUN.PostSimulation:Connect(function(dt) -- after the game's own step
 		level = 3000
 		wetHere = pos.Y < 3001.5 and (math.abs(q.X) < 150 and math.abs(q.Z) < 92 and q.Y > -74 or w.Magnitude < 122 and pos.Y > 2940)
 	end
+	if ((pos - Map.AT) * V(1, 0, 1)).Magnitude < 1500 and pos.Y > 2000 then level = Map.level(pos) wetHere = pos.Y < level + 1.5 end -- lakes and rivers at many heights
 	local solid = workspace:Raycast(pos + V(0, 1.5, 0), V(0, -5.2, 0), feet)
 	if solid and pos.Y > -98 and not (pos.Y > 2000 and pos.Y < 2998) then wetHere = false end
 	hum.MoveDirection = hum.Sit and V(0, 0, 0) or BOT.move

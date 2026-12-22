@@ -62,7 +62,7 @@ def t(name,code):
 t('a normal visit, then coming back','''
 local s = SERVER() local p = s.join(42) STEP(0.5)
 check("scope", s.scope, "global")
-local a = s.say(p, "load") check("new player", SHOW(a), "{bag={} boats={} coins=0 done={} failed=false isles={} umbrella=Old umbrellas={Old=true}}")
+local a = s.say(p, "load") check("new player", SHOW(a), "{bag={} boats={} coins=0 done={} failed=false isles={} look={} umbrella=Old umbrellas={Old=true}}")
 check("lock is on", STORE.data.User_42.lock.id ~= nil, true)
 a = s.say(p, "catch", "Puddle Perch", 1.6) check("heavy perch", a.coins, 6) check("in the bag", SHOW(a.bag), "{{kg=1.6 name=Puddle Perch}}")
 STEP(3) a = s.say(p, "catch", "Lanternfish", 1.2) check("light lanternfish", a.coins, 13)
@@ -151,6 +151,14 @@ t('someone was there before the script','''
 local s0 = SERVER() local p = {Name = "Early", UserId = 77, Parent = true} local s = SERVER() s.players.PlayerAdded:Fire(p) s.players.PlayerAdded:Fire(p) STEP(1) check("one save", STORE.writes, 1)''')
 t('saving by itself every two minutes','''
 local s = SERVER() local ps = {} for i = 1, 20 do ps[i] = s.join(200 + i) end STEP(1) local w = STORE.writes STEP(600) local n = (STORE.writes - w) / 20 check("about 5 times in 10 minutes", n >= 4 and n <= 6, true) print("   " .. n .. " saves each")''')
+t('the graphics menu','''
+local s = SERVER() local p = s.join(9) STEP(0.5) local good = {level = 5, far = 2, plants = 3, shade = true, glow = false, sway = true, dust = false, speed = true}
+local kept = "{pc={dust=false far=2 glow=false level=5 plants=3 shade=true speed=true sway=true}}" s.say(p, "look", "pc", good) check("your choice is kept", SHOW(s.say(p, "load").look), kept)
+local function phone(l, f, n) return {"phone", {level = l, far = f, plants = n}} end
+for _, b in ipairs({{"tv", good}, {"pc", "all"}, {"pc"}, {7, good}, phone(0 / 0, 1, 1), phone(9, 1, 1), phone(-1, 1, 1), phone(1, "1", 1), phone(1, nil, 1), phone(1, 1e9, 1), phone(1, 1, {})}) do s.say(p, "look", b[1], b[2]) end
+check("nonsense stays out", SHOW(s.say(p, "load").look), kept)
+s.say(p, "look", "pad", {level = 1.7, far = 1, plants = 4, shade = "yes", virus = ("x"):rep(9999)}) check("only what we know", SHOW(s.say(p, "load").look.pad), "{dust=false far=1 glow=false level=1 plants=4 shade=false speed=false sway=false}")
+s.leave(p) STEP(1) check("saved", STORE.data.User_9.look.pc.level, 5) local s2 = SERVER() local q = s2.join(9) STEP(0.5) check("still there next time", s2.say(q, "load").look.pc.far, 2)''')
 t('an odd old save','''
-STORE.data.User_1 = {coins = 12.7, umbrella = "Gone", boats = {Driftwood = true}} local s = SERVER() local p = s.join(1) STEP(0.5) check("repaired", SHOW(s.say(p, "load")), "{bag={} boats={Driftwood=true} coins=12 done={} failed=false isles={} umbrella=Old umbrellas={Old=true}}")''')
+STORE.data.User_1 = {coins = 12.7, umbrella = "Gone", boats = {Driftwood = true}} local s = SERVER() local p = s.join(1) STEP(0.5) check("repaired", SHOW(s.say(p, "load")), "{bag={} boats={Driftwood=true} coins=12 done={} failed=false isles={} look={} umbrella=Old umbrellas={Old=true}}")''')
 print('PASSED',L.eval('PASS'),'WRONG',L.eval('FAILS'))

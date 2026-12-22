@@ -550,7 +550,7 @@ function J.props()
 	-- the wall next to the big fall, and rocks where the water lands
 	f = folder("Rocks", world)
 	for _, r in {{"cliff1", -88, -161, 29, 0.3, 0.95}, {"cliff1", -5, -160, 29, 2.9, 0.9}, {"boulder1", -68, -159, 29, 0.6, 2.2}, {"boulder1", -25, -159, 29, 2.1, 2}, {"boulder2", -60, -150, 27.2, 1.2, 0.9}, {"boulder1", -31, -150, 27, 4, 1.3}, {"boulder3", -42, -148, 27.4, 0, 1.5},
-		{"boulder1", 28, 4, 17, 1.2, 1.8}, {"boulder1", -9, 8, 17, 3.3, 1.9}, {"boulder2", 22, 15, 11.4, 0.4, 0.8}, {"boulder3", -1, 14, 11.6, 2, 1.8}, {"boulder1", -288, 397, 10, 0.5, 1.7}, {"boulder1", -322, 389, 10, 2.5, 1.8}, {"boulder2", -296, 408, 0.4, 1.5, 0.9}, {"boulder3", -318, 402, 0.6, 3, 1.9}, {"boulder1", -278, 408, 2, 4, 1.4}, {"boulder1", -334, 392, 3, 1, 1.6}, {"boulder1", -289.5, 405, 4.8, 2.7, 2.3}, {"cliff1", -98, -236, 116, 1.1, 1.2}, {"cliff1", 6, -246, 117, 2.2, 1.1}} do
+		{"boulder1", 28, 4, 17, 1.2, 1.8}, {"boulder1", -9, 8, 17, 3.3, 1.9}, {"boulder2", 22, 15, 11.4, 0.4, 0.8}, {"boulder3", -1, 14, 11.6, 2, 1.8}, {"boulder1", -288, 397, 10, 0.5, 1.7}, {"boulder1", -322, 389, 10, 2.5, 1.8}, {"boulder2", -296, 408, 0.4, 1.5, 0.9}, {"boulder3", -318, 402, 0.6, 3, 1.9}, {"boulder1", -278, 408, 2, 4, 1.4}, {"boulder1", -334, 392, 3, 1, 1.6}, {"boulder1", -289.5, 405, 4.8, 2.7, 2.3}, {"cliff1", 6, -246, 117, 2.2, 1.1}} do
 		model(f, r[1], C(AT + V(r[2], r[4], r[3])) * A(0, r[5], 0), r[6])
 		table.insert(taken, {r[2], r[3], kit()[r[1]].Size.X * r[6] * 0.4})
 	end
@@ -567,7 +567,9 @@ function J.props()
 	local gate = at(g.x, g.z, face(g.x, g.z, Map.CAMP.x, Map.CAMP.z))
 	J.gate(world, gate, "Home")
 	table.insert(taken, {g.x, g.z, 20})
+	table.insert(taken, {-98, -236, kit().cliff1.Size.X * 0.48}) -- here you get out of the high lake, towards the path
 	local n = rocks(f, rng)
+	model(f, "cliff1", C(AT + V(-94, 118, -264)) * A(0, 0.84, 0), 1)
 	-- something to find
 	local spots = folder("Spots", world)
 	for _, s in {{-46, 31, -192, 70}, {-60, 0, -262, 60}, {346, 0, -86, 45}, {-206, 0, 176, 45}} do ghost(spots, "ChestSpot", V(2, 1, 2), C(AT + V(s[1], s[2] > 0 and s[2] or ground(s[1], s[3]), s[3])), {Worth = s[4]}) end

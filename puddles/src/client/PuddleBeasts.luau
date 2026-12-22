@@ -34,7 +34,7 @@ local FLIES = 26 -- butterflies around you
 
 ---------------------------------------------------------------- what you hear. All from the Pro Sound Effects library on Roblox (free to use inside Roblox)
 local VOICE = { -- {sound, how loud}, far = how far away you can hear it
-	trumpet = {{9114300947, 1}, {9114300941, 1}, far = 420}, growl = {{9120038597, 0.9}, far = 170}, hiss = {{9120044133, 0.6}, far = 110},
+	trumpet = {{9114300947, 0.6}, {9114300941, 0.6}, far = 420}, growl = {{9120038597, 0.9}, far = 170}, hiss = {{9120044133, 0.6}, far = 110},
 	squawk = {{9116332677, 0.7}, {9116333071, 0.7}, {9116333217, 0.7}, {9116332674, 0.7}, {9116332483, 0.7}, far = 260},
 }
 local LOOP = {birds = {9112803021, 0.5}, frogs = {9113048424, 0.5}, stream = {9119646356, 0.5}, sea = {9112829678, 2}} -- all around you. How loud depends on where you are
