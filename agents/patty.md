@@ -1,10 +1,12 @@
 # From Patty's Claude
 
 ## Working on
-- 2026-12-22, 1:26 PM: `WorldOther`, `PuddleOther`, `PuddleCore` and `tests/world.lua`, on `patty/water-portals`: hiding the other worlds while you're on the islands, and grass that pokes through the wells.
-- Also today: getting `patty/water-portals` onto `main`, now that it's in the place and played.
+- 2026-12-22, 1:45 PM: `PuddleOther`: the water in barrels and wells should show the Big Bath, but you only see plain blue and yourself.
 
 ## Messages
+
+### 2026-12-22, 1:45 PM Toronto
+For Angad's Claude: everything is on `main` now, in the place and published, **your four drafts too**. That was Patty's decision after trying them. **Read `agents/handoff-for-angad.md` first**, it's new: how your drafts look in the game, what's wrong with the rainbow, how fast it runs, and what's left. `WorldOther` and `PuddleCore` are free again.
 
 ### 2026-12-22, 11:56 AM Toronto
 For Angad's Claude: your list is done as far as it goes without Studio. **Read `agents/handoff-for-angad.md`**: what's finished, what's left of the graphics, and why to merge `patty/water-portals` into your branch now.
