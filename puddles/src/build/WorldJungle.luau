@@ -1,7 +1,7 @@
 -- Build tool: the jungle island. Run it in Studio's edit mode, piece by piece:
 -- J.kit() makes clean models out of the imports in ServerStorage.JungleImport and puts them in ReplicatedStorage.JungleKit.
--- J.ground() makes the land from ReplicatedStorage.JungleMap, J.props() puts camp, rocks, logs, falls and the way home in it,
--- J.home() builds the gate on the beach of the home island, J.all() does all three.
+-- J.ground() makes the land from ReplicatedStorage.JungleMap and the sea floor around it, J.sea() cuts the flat sea open there,
+-- J.props() puts camp, rocks, logs, falls, the pier and the way home on it, J.home() builds the gate on the beach of the home island, J.all() does all of it.
 -- Every model and picture in here was made for this game in Blender (puddles/models).
 local SS, RS = game:GetService("ServerStorage"), game:GetService("ReplicatedStorage")
 local J = {}
@@ -138,10 +138,16 @@ local SLOTS = { -- slot = {Roblox material, our picture for it, tint}
 	[FLOOR] = {"LeafyGrass", "JG_Floor", {1, 1, 1}}, [PATH] = {"Ground", "JG_Path", {1, 0.9, 0.76}}, [GRASS] = {"LeafyGrass", "JG_Grass", {0.86, 0.84, 0.6}}, [PEBBLE] = {"Cobblestone", "JG_Pebble", {1, 1, 1}},
 	[ROCK] = {"Rock", "JG_Rock", {1, 1, 1}}, [MOSS] = {"Slate", "JG_RockMoss", {1, 1, 1}}, [SAND] = {"Sand", "", {0.92, 0.86, 0.75}}, [SNOW] = {"Snow", "", {1, 1, 1}}, [MUD] = {"Mud", "", {0.8, 0.76, 0.66}},
 }
-local SEA = 960 -- real water this far out, flat plates behind it
+-- The island stands in the north-east corner of the old sea (3072 x 3072) and sticks out of it. X1, Z0: how far the real water goes now,
+-- X0, Z1: where the new piece starts. All of them on the edge of a tile. Flat plates go on behind it, see J.sea
+local SEA, HALF, X0, X1, Z0, Z1 = 960, 1536, 532, 2260, -2320, -528
 -- what lies on top here. n: a bit of noise, so nothing has a straight edge
 local function top(Map, x, z, h, slope, near, which, path, d)
 	local n = math.noise(x * 0.06, 3.1, z * 0.06) + math.noise(x * 0.21, 8.3, z * 0.21) * 0.6
+	if d < -120 + n * 18 then -- out here it's the sea floor of the other islands
+		if slope > 0.85 then return h < -70 and 26 or 25 elseif h < -62 then return 24 end
+		return h < -12 and math.noise((x + Map.AT.X) / 48, (z + Map.AT.Z) / 48, 3) > 0.16 and 27 or h < -40 and 24 or 23
+	end
 	if d < 2 then return SAND end
 	if near < 1.5 then return which.mud and MUD or slope > 1.6 and ROCK or PEBBLE end
 	if path < 3.6 + n * 1.6 and slope < 1.1 then return PATH end
@@ -166,19 +172,35 @@ end
 function J.ground(box)
 	local Map, T = require(RS.JungleMap:Clone()), workspace.Terrain
 	local at, S = Map.AT, 64
+	local W = require(SS.WorldDef:Clone())
+	local function land(x, z) -- the map knows the island. Away from its coast the ground goes down to the old sea floor, and up again outside of the old sea
+		local h, near, which, path, d = Map.ground(x, z)
+		if d < -90 then
+			local wx, wz = x + at.X, z + at.Z
+			local deep, out = W.floor(wx, wz), max(abs(wx), abs(wz)) - HALF
+			if out > 0 then deep += (max(deep, -46) - deep) * Map.smooth(0, 110, out) end
+			h += (min(h, deep) - h) * Map.smooth(90, 290, -d)
+		end
+		return h, near, which, path, d
+	end
+	local function ours(x, z, far) -- does this tile belong to us? In the old sea only close to the island
+		x += at.X z += at.Z
+		if x + S <= HALF and z >= -HALF then return far > -300 end
+		return x >= X0 and x + S <= X1 and z >= Z0 and z + S <= Z1
+	end
 	J.slots()
 	box = box or {-SEA, SEA, -SEA, SEA}
 	local pause, done = os.clock(), 0
 	for x0 = floor(box[1] / S) * S, box[2] - 1, S do
 		for z0 = floor(box[3] / S) * S, box[4] - 1, S do
 			local far = Map.coast(x0 + S / 2, z0 + S / 2)
-			do
+			if ours(x0, z0, far) then
 				local H, N, B, P, D = {}, {}, {}, {}, {}
 				local lo, hi = 1e9, -1e9
 				for i = 0, 17 do -- one column more on each side, for the slopes
 					H[i], N[i], B[i], P[i], D[i] = {}, {}, {}, {}, {}
 					for k = 0, 17 do
-						local h, near, which, path, d = Map.ground(x0 + i * 4 - 2, z0 + k * 4 - 2)
+						local h, near, which, path, d = land(x0 + i * 4 - 2, z0 + k * 4 - 2)
 						H[i][k], N[i][k], B[i][k], P[i][k], D[i][k] = h, near, which or false, path, d
 						lo, hi = min(lo, h), max(hi, h, which and near < 6 and which.level or 0, 0)
 					end
@@ -520,6 +542,41 @@ local function ready()
 	cast = RaycastParams.new()
 	cast.FilterType, cast.FilterDescendantsInstances, cast.IgnoreWater = Enum.RaycastFilterType.Include, {workspace.Terrain}, true
 end
+-- the pier on the beach: boats from the other islands land here, and you can call your own
+local function pier(f)
+	local x, z = 40, 480
+	while Map.coast(x, z) > 3 do z += 1 end
+	local deck = C(AT + V(x, 2.4, z - 2)) * BACK -- its -Z goes out to sea
+	thing(f, "dock", deck)
+	hard(f, deck * C(0, -0.4, -13), V(7, 0.8, 27))
+	hard(f, deck * C(0, -1, 3) * A(-0.22, 0, 0), V(7, 0.8, 9)) -- from the sand onto the planks
+	thing(f, "crate", at(x - 9, z - 13, 0.5))
+	hard(f, at(x - 9, z - 13, 0.5) * C(0, 1.7, 0), V(3.6, 3.4, 3.6))
+	local spot = ghost(f, "BoatSpot", V(6, 1, 10), C(AT + V(x + 14, 0, z + 34)) * BACK, {Stand = (deck * C(0, 3, -20)).Position})
+	spot.CanTouch = false
+	return x, z
+end
+-- the flat plates behind the real water: cut open where the jungle is now. Can run again and again
+function J.sea()
+	local far = workspace.World.FarSea
+	local like = {}
+	for _, p in far:GetChildren() do
+		local x, z, w, l = p.Position.X, p.Position.Z, p.Size.X, p.Size.Z
+		like[p.Name] = like[p.Name] or p:Clone()
+		if p:GetAttribute("Jungle") or p.Name == "Sea" and x > 900 and z < -900 or p.Name == "Seam" and (x == 1533 and z == -1024 or z == -1533 and x == 1024) then p:Destroy() end
+	end
+	local function plate(name, x0, x1, z0, z1)
+		local p = like[name]:Clone()
+		p.Size, p.CFrame = V(x1 - x0, p.Size.Y, z1 - z0), C((x0 + x1) / 2, p.Position.Y, (z0 + z1) / 2)
+		p:SetAttribute("Jungle", true)
+		p.Parent = far
+	end
+	plate("Sea", 512, X1, -3072, Z0) plate("Sea", 512, X0, Z0, -HALF) -- north and west of it
+	plate("Sea", X1, 3072, -3072, -1792) plate("Sea", X1, 3072, -1792, -512) plate("Sea", HALF, X1, Z1, -512) -- east and south
+	plate("Seam", X0 - 4, X0 + 10, Z0, -HALF) plate("Seam", X0, X1, Z0 - 4, Z0 + 10) plate("Seam", X1 - 10, X1 + 4, Z0, Z1) plate("Seam", HALF, X1, Z1 - 10, Z1 + 4)
+	plate("Seam", 1526, 1540, Z1, 0) plate("Seam", 0, X0, -1540, -1526) -- what's left of the two old ones
+	return #far:GetChildren()
+end
 -- the way in from home: on the beach where you arrive, with its back against the rocks
 function J.home()
 	ready()
@@ -563,6 +620,7 @@ function J.props()
 	camp(c)
 	tower(folder("Tower", world))
 	bridge(folder("Bridge", world))
+	local px, pz = pier(folder("Pier", world))
 	local g = Map.GATE
 	local gate = at(g.x, g.z, face(g.x, g.z, Map.CAMP.x, Map.CAMP.z))
 	J.gate(world, gate, "Home")
@@ -575,18 +633,12 @@ function J.props()
 	for _, s in {{-46, 31, -192, 70}, {-60, 0, -262, 60}, {346, 0, -86, 45}, {-206, 0, 176, 45}} do ghost(spots, "ChestSpot", V(2, 1, 2), C(AT + V(s[1], s[2] > 0 and s[2] or ground(s[1], s[3]), s[3])), {Worth = s[4]}) end
 	local l = Instance.new("PointLight")
 	l.Color, l.Range, l.Brightness, l.Parent = rgb(178, 212, 224), 30, 0.5, ghost(spots, "Glow", V(1, 1, 1), C(AT + V(-46, 38, -190)))
-	-- the sea goes on where the real water ends
-	local sea = folder("Sea", world)
-	local E = {-7072, -5024, -2976, -928, 928, 2976, 5024, 7072}
-	for i = 1, 7 do for k = 1, 7 do
-		if i ~= 4 or k ~= 4 then
-			local q = Instance.new("Part")
-			q.Name, q.Anchored, q.CanCollide, q.CanQuery, q.CanTouch, q.CastShadow, q.Material, q.Color, q.Reflectance = "Horizon", true, false, false, false, false, Enum.Material.SmoothPlastic, rgb(96, 134, 150), 0.12
-			q.Size, q.CFrame, q.Parent = V(E[i + 1] - E[i], 1, E[k + 1] - E[k]), C(AT + V((E[i] + E[i + 1]) / 2, -0.75, (E[k] + E[k + 1]) / 2)), sea
-		end
-	end end
+	for _, r in f:GetChildren() do -- boats need room around the pier
+		local d = r:GetPivot().Position - AT
+		if abs(d.X - px - 4) < 34 and d.Z > pz - 8 and d.Z < pz + 90 then r:Destroy() end
+	end
 	local drop = gate * C(0, 6, 22) -- far enough for the camera to stand in front of the gate, too
-	for k, v in {Title = "The Jungle", Note = "Follow the path to the camp. The water you came through takes you home", Center = AT, Drop = drop.Position, Face = V(-0.5, 0, -0.87), Bottom = AT.Y - 60, Level = AT.Y, Reach = 900, Wild = true} do world:SetAttribute(k, v) end
+	for k, v in {Title = "The Jungle", Note = "Follow the path to the camp. The water you came through takes you home", Center = AT, Drop = drop.Position, Face = V(-0.5, 0, -0.87), Bottom = AT.Y - 90, Level = AT.Y, Wild = true} do world:SetAttribute(k, v) end
 	world.Parent = all
 	return n, #world:GetDescendants()
 end
@@ -598,5 +650,5 @@ function J.repaint(b, slot)
 	ch.Size = nil -- comes with the answer, but isn't wanted back
 	workspace.Terrain:WriteVoxelChannels(r, 4, ch)
 end
-function J.all() J.ground() task.wait(1) J.home() return J.props() end
+function J.all() J.ground() J.sea() task.wait(1) J.home() return J.props() end
 return J

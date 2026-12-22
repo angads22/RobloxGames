@@ -9,7 +9,7 @@ local Map = require(RS:WaitForChild("JungleMap"))
 local AT, AWAY, CHUNK = Map.AT, C(0, 8000, 0), 64
 
 -- how much: distances in studs from your eyes, thick = the share of the small plants, shade = who throws a shadow: 0 nobody, 1 trees and bushes, 2 ferns too. PuddleGraphics changes these
-P.Q = {full = 120, low = 430, shrub = 170, cover = 85, thick = 1, shade = 1, sway = true, dust = true}
+P.Q = {from = 750, full = 120, low = 430, shrub = 170, cover = 85, thick = 1, shade = 1, sway = true, dust = true}
 local HURRY, CALM = 0.008, 0.0014 -- seconds of work per frame: when you've just arrived / after that
 
 -- parts of a tree when it's {far away, further off, close}. r = how thick the trunk is, from / to = smallest and biggest
@@ -192,12 +192,21 @@ function P.start(eye, parent)
 	local from = eye or AT
 	table.sort(queue, function(a, b) return (a.mid - from).Magnitude > (b.mid - from).Magnitude end) -- the last one is the closest
 end
-function P.stop()
+function P.stop() -- a few pieces per frame: it's thousands, and you may just be sailing away
 	if not folder then return end
-	folder:Destroy()
+	local old = folder
 	folder, motes, samples = nil, nil, nil
 	for _, t in {chunks, trees, near, queue, pools, sizeOf, base, mid, walls, moving} do table.clear(t) end
+	task.spawn(function()
+		for i, p in old:GetChildren() do
+			p:Destroy()
+			if i % 50 == 0 then task.wait() end
+		end
+		old:Destroy()
+	end)
 end
+function P.awake() return folder ~= nil end
+function P.stands() return folder ~= nil and #queue == 0 end
 local flat = V(1, 0, 1)
 local function grow(eye, stop) -- new pieces of forest, the closest first
 	while #queue > 0 and os.clock() < stop do
@@ -332,18 +341,18 @@ end
 -- for a moment. So one small piece of every surface hangs right in front of your eyes until it's all there
 local EACH = {"fir_a_crown", "fir_a_trunk", "giant_b_crown", "giant_b_trunk", "fern_a", "fir_a_far", "cliff1", "slab", "boulder1", "boulder2", "boulder3", "log1",
 	"log2", "log3", "tent_cloth", "tent_wood", "elephant", "capybara", "jaguar", "crocodile", "macaw", "macaw2", "monarch", "morpho"}
-function P.prepare(view) -- true: the forest stands
+function P.prepare(view, tiny) -- true: the forest stands. tiny: there is no curtain, so they have to be too small to notice
 	if not folder then return true end
 	if not samples then
 		samples = {}
 		for _, n in EACH do
 			local p = kit[n]:Clone()
-			p.Size *= 1.5 / max(p.Size.X, p.Size.Y, p.Size.Z)
+			p.Size *= (tiny and 0.02 or 1.5) / max(p.Size.X, p.Size.Y, p.Size.Z)
 			p.CastShadow, p.Parent = false, folder
 			table.insert(samples, p)
 		end
 	end
-	for i, p in samples do p.CFrame = view * C((i % 6 - 2.5) * 1.7, (floor((i - 1) / 6) - 1.5) * 1.7, -5) end
+	for i, p in samples do p.CFrame = view * (tiny and C((i - 12.5) * 0.05, -3.3, -5) or C((i % 6 - 2.5) * 1.7, (floor((i - 1) / 6) - 1.5) * 1.7, -5)) end
 	return warm and #queue == 0
 end
 function P.reveal()

@@ -1,4 +1,5 @@
 -- Sea floor writer (build tool). sea(W, x0, x1, z0, z1): writes every 128-stud tile in that range.
+-- The jungle island stands in the north-east corner (x > 300, z < -300): after writing there, run WorldJungle.ground() again.
 local B = {}
 function B.sea(W, x0, x1, z0, z1)
 	local t, N, S = workspace.Terrain, 32, 128

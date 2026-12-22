@@ -136,8 +136,12 @@ function RULES.job(p) -- take one from the board in town. You keep it until it's
 	local j = pick[math.random(#pick)]
 	p.data.job = {fish = j.fish, n = j.n, pay = j.pay, got = 0}
 end
+local function inJungle(at) -- the only place at home with chests on land
+	local j = workspace.Worlds:FindFirstChild("Jungle")
+	return j ~= nil and ((at - j:GetAttribute("Center")) * Vector3.new(1, 0, 1)).Magnitude < 700
+end
 function RULES.chest(p, at, worth)
-	if typeof(at) ~= "Vector3" or at.Y > -9 and at.Y < 2000 or not between(worth, 1, 90) or not near(p, at, 40) then return end
+	if typeof(at) ~= "Vector3" or at.Y > -9 and at.Y < 2000 and not inJungle(at) or not between(worth, 1, 90) or not near(p, at, 40) then return end
 	if rested(p, "chest", 1.5) and rested(p, ("%d %d"):format(at.X // 8, at.Z // 8), 170) then pay(p, math.round(worth)) end
 end
 function RULES.isle(p, key)
@@ -149,7 +153,7 @@ function RULES.isle(p, key)
 end
 function RULES.world(p, key) -- another world, the first time
 	local f = type(key) == "string" and workspace.Worlds:FindFirstChild(key)
-	local there = f and near(p, f:GetAttribute("Center"), 700)
+	local there = f and near(p, f:GetAttribute("Center"), key == "Jungle" and 950 or 700) -- by boat you're there before you land
 	if key == "Hole" then -- any of the blue holes
 		task.wait(0.6)
 		for _, h in workspace.World.Holes:GetChildren() do there = there or near(p, h:GetAttribute("At"), 150, 1) end
