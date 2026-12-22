@@ -63,3 +63,5 @@ function require(m)
 end
 Random = {new = function(seed) return require(SS.WorldDef).random(seed or 7) end}
 do local r0 = Random.new Random.new = function(s) local r = r0(s) r.NextUnitVector = function(q) local z, t = q:NextNumber(-1, 1), q:NextNumber(0, 6.28) local k = math.sqrt(1 - z * z) return V(k * math.cos(t), z, k * math.sin(t)) end return r end end
+
+workspace.Gravity = 196.2 workspace.Terrain.WaterColor = Color3.fromRGB(12, 84, 92) game:GetService("Lighting").ClockTime = 9.4

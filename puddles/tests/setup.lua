@@ -39,7 +39,11 @@ end
 local kit = Instance.new("Folder")
 kit.Name = "LowPolyKit"
 kit.Parent = RS
-kit._auto = function(n) local m = model(n, draw(n)) m.Parent = kit return m end
+kit._auto = function(n)
+	local m = model(n, draw(n)) m.Parent = kit
+	if n:match("^Tuft%d") or n:match("^Flower%d") or n == "Reed" or n == "Mushroom" or n == "Starfish" or n == "Shell" then for _, p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.CanQuery = false end end end -- as in the place
+	return m
+end
 -- the old home island, only what the builders copy from
 local function F(n, p) local f = Instance.new("Folder") f.Name = n f.Parent = p return f end
 local test = F("PuddleTest", workspace)

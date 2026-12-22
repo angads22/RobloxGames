@@ -78,12 +78,17 @@ for _, h in root:FindFirstChild("Holes") and root.Holes:GetChildren() or {} do
 	table.insert(World.holes, {at = at, r = r, den = {key = "Hole", min = at + V(-k, h:GetAttribute("Floor") + 8, -k), max = at + V(k, -44, k)}})
 end
 function World.hole(pos) for _, h in World.holes do if ((pos - h.at) * V(1, 0, 1)).Magnitude < h.r * 0.95 then return h end end end
+function World.canal(pos) -- the water between the houses in town
+	local f = World.Town and World.Town.folder:GetAttribute("Frame")
+	local q = f and f:PointToObjectSpace(pos)
+	return q and q.X > 14 and q.X < 122 and q.Z > 42 and q.Z < 60
+end
 function World.ready(isle) return not isle.deep or (isle.deep.shown and not table.find(queue, isle.deep)) end
 function World.loading() return #queue > 0 end
 
 local ground = RaycastParams.new()
 ground.FilterType, ground.IgnoreWater = Enum.RaycastFilterType.Include, true
-function World.solid() return {home, root, workspace.Terrain} end
+function World.solid() return {home, root, workspace.Terrain, workspace:WaitForChild("Worlds")} end
 ground.FilterDescendantsInstances = {home.Street, root}
 function World.land(x, z)
 	local hit = workspace:Raycast(V(x, 150, z), V(0, -200, 0), ground)
@@ -149,26 +154,12 @@ function World.floor(x, z)
 	local hit = workspace:Raycast(V(x, 0, z), V(0, -300, 0), sea)
 	return hit and hit.Position, hit and hit.Normal
 end
-function World.bury(x, z, worth)
-	local at, nrm = World.floor(x, z)
-	if not at or at.Y > -9 then return nil end
-	local c = {at = at, cf = CFrame.new(at) * CFrame.fromAxisAngle(V(nrm.Z, 0, -nrm.X).Magnitude > 0.01 and V(nrm.Z, 0, -nrm.X).Unit or V(1, 0, 0), math.acos(math.clamp(nrm.Y, -1, 1))) * A(0, x * 0.7, 0), worth = worth or math.round(8 - at.Y * 0.32), lid = 0, open = false}
-	table.insert(World.chests, c)
-	return c
+function World.hide(at, nrm, worth)
+	table.insert(World.chests, {at = at, cf = CFrame.new(at) * CFrame.fromAxisAngle(V(nrm.Z, 0, -nrm.X).Magnitude > 0.01 and V(nrm.Z, 0, -nrm.X).Unit or V(1, 0, 0), math.acos(math.clamp(nrm.Y, -1, 1))) * A(0, at.X * 0.7, 0), worth = worth, lid = 0, open = false})
 end
-do
-	local rng = Random.new(77)
-	for _, i in World.isles do
-		local want, tries = i.key == "Home" and 4 or 3, 0
-		while want > 0 and tries < 30 do
-			tries += 1
-			local a, d = rng:NextNumber(0, 6.28), i.r + rng:NextNumber(i.key == "Home" and 60 or 45, 150)
-			if World.bury(i.at.X + math.cos(a) * d, i.at.Z + math.sin(a) * d) then want -= 1 end
-		end
-	end
-	World.bury(532, 440, 45) -- beside the wreck
-	for k = 1, 4 do World.bury(900 + k * 70, -900 + k * 330) end -- down in the trench, far out east
-	for _, h in World.holes do World.bury(h.at.X + 6, h.at.Z - 5, 90) end -- at the bottom of every blue hole
+for _, h in World.holes do -- one at the bottom of every blue hole. The other worlds bring their own
+	local at, nrm = World.floor(h.at.X + 6, h.at.Z - 5)
+	if at then World.hide(at, nrm, 90) end
 end
 local function build(c)
 	local m = kit.Chest:Clone()
@@ -198,7 +189,7 @@ end
 ---------------------------------------------------------------- every frame
 World.onArrive = nil -- called with the island when you reach it
 local check, last, lastAt = 0, nil, {}
-function World.update(dt, now, pos, budget)
+function World.update(dt, now, pos, budget, away) -- away: you're in another world, so leave the islands as they are
 	work(budget or 60)
 	for _, s in spinners do
 		if (s.hub.Position - pos).Magnitude < 420 then s.p.CFrame = s.hub * A(0, 0, now * s.v) * s.rel end
@@ -226,7 +217,7 @@ function World.update(dt, now, pos, budget)
 	check -= dt
 	if check > 0 then return end
 	check = 0.2
-	for _, i in World.isles do
+	for _, i in away and {} or World.isles do
 		local d = ((pos - i.at) * V(1, 0, 1)).Magnitude - i.r
 		i.away = d
 		for _, b in i.bundles do

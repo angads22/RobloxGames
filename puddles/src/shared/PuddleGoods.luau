@@ -1,7 +1,7 @@
 -- Fish, umbrellas and rewards. Your screen shows them, the server keeps count with them, so both read this one list.
 local rgb = Color3.fromRGB
 local G = {}
-G.ISLAND, G.BELL, G.GIFT = 10, 25, 15 -- coins for finding an island / ringing the bell / finishing or skipping the tutorial
+G.ISLAND, G.WORLD, G.BELL, G.GIFT = 10, 20, 25, 15 -- coins for finding an island / another world / ringing the bell / finishing or skipping the tutorial
 G.BAG = 7 -- how many catches you carry around
 
 -- key = the name it's saved under: never change that one, or people lose their umbrella
@@ -30,13 +30,38 @@ G.FISH = {
 	["Rust Snapper"] = {model = "Puddle Perch", paint = {rgb(176, 98, 64), rgb(228, 168, 112)}, color = rgb(232, 158, 110), size = 4.4, speed = 30, energy = 115, turn = 1, wild = 0.9, value = 34, kg = {3, 10}},
 	["Glimmerfin"] = {model = "Lanternfish", paint = {rgb(250, 206, 110), rgb(130, 226, 220)}, color = rgb(255, 224, 146), size = 4, speed = 31, energy = 125, turn = 0.9, wild = 1, value = 44, kg = {1, 5}},
 	["Voidray"] = {model = "Stormray", paint = {rgb(46, 40, 96), rgb(96, 226, 220)}, color = rgb(136, 226, 240), size = 7, speed = 45, energy = 230, turn = 0.55, wild = 1.3, value = 150, kg = {40, 110}},
-	-- the open sea: deep = {how deep it lives, from, to}, odds = how common
-	["Sunscale"] = {model = "Puddle Perch", paint = {rgb(250, 190, 66), rgb(255, 128, 78)}, color = rgb(255, 214, 110), size = 3, speed = 21, energy = 55, turn = 1.7, wild = 0.5, value = 6, kg = {0.3, 1.4}, deep = {8, 60}, odds = 10},
-	["Bluerunner"] = {model = "Duskfin", paint = {rgb(52, 112, 206), rgb(120, 190, 240)}, color = rgb(130, 190, 255), size = 4, speed = 32, energy = 95, turn = 1.1, wild = 0.8, value = 14, kg = {2, 7}, deep = {14, 95}, odds = 7},
-	["Sand Skate"] = {model = "Stormray", paint = {rgb(206, 178, 130), rgb(228, 206, 164)}, color = rgb(236, 210, 160), size = 4.4, speed = 28, energy = 105, turn = 1, wild = 0.7, value = 20, kg = {5, 14}, deep = {20, 80}, odds = 4},
-	["Gloomjaw"] = {model = "Lanternfish", paint = {rgb(54, 48, 84), rgb(96, 82, 140)}, color = rgb(170, 160, 240), size = 5.8, speed = 36, energy = 165, turn = 0.8, wild = 1.1, value = 55, kg = {9, 26}, deep = {80, 170}, odds = 6},
-	["Old Trenchlight"] = {model = "Lanternfish", paint = {rgb(36, 60, 78), rgb(70, 214, 206)}, color = rgb(110, 240, 230), size = 10, speed = 44, energy = 260, turn = 0.5, wild = 1.3, value = 180, kg = {60, 160}, deep = {130, 240}, odds = 2},
+	-- the Skyfall: these fly
+	["Sunscale"] = {model = "Puddle Perch", paint = {rgb(250, 190, 66), rgb(255, 128, 78)}, color = rgb(255, 214, 110), size = 3, speed = 21, energy = 55, turn = 1.7, wild = 0.5, value = 6, kg = {0.3, 1.4}},
+	["Bluerunner"] = {model = "Duskfin", paint = {rgb(52, 112, 206), rgb(120, 190, 240)}, color = rgb(130, 190, 255), size = 4, speed = 32, energy = 95, turn = 1.1, wild = 0.8, value = 14, kg = {2, 7}},
+	["Sand Skate"] = {model = "Stormray", paint = {rgb(206, 178, 130), rgb(228, 206, 164)}, color = rgb(236, 210, 160), size = 4.4, speed = 28, energy = 105, turn = 1, wild = 0.7, value = 20, kg = {5, 14}},
+	["Gloomjaw"] = {model = "Lanternfish", paint = {rgb(54, 48, 84), rgb(96, 82, 140)}, color = rgb(170, 160, 240), size = 5.8, speed = 36, energy = 165, turn = 0.8, wild = 1.1, value = 55, kg = {9, 26}},
+	["Old Trenchlight"] = {model = "Lanternfish", paint = {rgb(36, 60, 78), rgb(70, 214, 206)}, color = rgb(110, 240, 230), size = 10, speed = 44, energy = 260, turn = 0.5, wild = 1.3, value = 180, kg = {60, 160}},
+	["Kitefin"] = {model = "Duskfin", paint = {rgb(250, 142, 120), rgb(96, 206, 206)}, color = rgb(255, 176, 150), size = 5, speed = 34, energy = 130, turn = 0.9, wild = 1, value = 44, kg = {2, 6}},
+	["Cloudray"] = {model = "Stormray", paint = {rgb(252, 240, 236), rgb(250, 190, 200)}, color = rgb(255, 224, 226), size = 7, speed = 40, energy = 185, turn = 0.6, wild = 1.1, value = 90, kg = {10, 32}},
+	-- the Big Bath
+	["Soapfin"] = {model = "Puddle Perch", paint = {rgb(248, 160, 190), rgb(255, 236, 242)}, color = rgb(255, 186, 208), size = 4, speed = 25, energy = 75, turn = 1.3, wild = 0.7, value = 16, kg = {0.2, 1}},
+	["Rubberfin"] = {model = "Duskfin", paint = {rgb(252, 208, 66), rgb(244, 130, 58)}, color = rgb(255, 220, 100), size = 5, speed = 31, energy = 120, turn = 1, wild = 1, value = 36, kg = {1, 4}},
+	["Bubble Ray"] = {model = "Stormray", paint = {rgb(190, 232, 250), rgb(232, 206, 250)}, clear = 0.4, color = rgb(206, 240, 255), size = 6, speed = 38, energy = 170, turn = 0.7, wild = 1.1, value = 74, kg = {3, 12}},
+	-- the Upfall
+	["Moonlamp"] = {model = "Lanternfish", paint = {rgb(70, 86, 168), rgb(130, 236, 220)}, color = rgb(150, 245, 230), size = 5, speed = 33, energy = 130, turn = 0.9, wild = 0.9, value = 46, kg = {2, 9}},
+	["Upstreamer"] = {model = "Duskfin", paint = {rgb(96, 82, 190), rgb(110, 220, 250)}, color = rgb(160, 160, 255), size = 5.6, speed = 37, energy = 155, turn = 0.8, wild = 1.1, value = 62, kg = {5, 15}},
+	["Starry Ray"] = {model = "Stormray", paint = {rgb(48, 44, 110), rgb(250, 206, 130)}, color = rgb(255, 226, 160), size = 7, speed = 44, energy = 220, turn = 0.55, wild = 1.3, value = 125, kg = {25, 70}},
 }
 for name, k in G.FISH do k.name = name k.model = k.model or name end
 function G.worth(k, kg) return math.round(k.value * (0.7 + 0.6 * (kg - k.kg[1]) / (k.kg[2] - k.kg[1]))) end -- heavier is worth more
+
+-- the job board in town: how many somebody wants of one fish, and where it lives. pay = what you get on top of the fish itself
+G.JOBS = {
+	{fish = "Puddle Perch", n = 3, where = "under any puddle"},
+	{fish = "Lanternfish", n = 3, where = "under any puddle"},
+	{fish = "Duskfin", n = 2, where = "under this town"},
+	{fish = "Pennyfin", n = 2, where = "under this town"},
+	{fish = "Stormray", n = 1, where = "rare, under any puddle"},
+	{fish = "Mossback", n = 2, where = "under Pinewatch"},
+	{fish = "Bonefin", n = 2, where = "under Bonesand"},
+	{fish = "Rust Snapper", n = 2, where = "under the Wreck"},
+	{fish = "Glimmerfin", n = 2, where = "under the Keys"},
+	{fish = "Moonlamp", n = 1, where = "in the Upfall"},
+}
+for _, j in G.JOBS do j.pay = math.max(15, math.round(G.FISH[j.fish].value * j.n * 0.16) * 5) end
 return G

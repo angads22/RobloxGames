@@ -1032,6 +1032,7 @@ local function puddles(c, top, under, first)
 end
 local function count(f) local n = 0 for _, d in f:GetDescendants() do if d:IsA("BasePart") then n += 1 end end return n end
 function I.build(key)
+	assert(BUILD[key], "can't build " .. tostring(key)) -- before anything is deleted: Home and Town aren't made here
 	local world = workspace:FindFirstChild("World") or folder("World", workspace)
 	if world:FindFirstChild(key) then world[key]:Destroy() end
 	local c = ctx(key)

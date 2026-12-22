@@ -1,4 +1,5 @@
 -- PUDDLES: the main script. Boats and savings live on the server, everything else runs on your own screen (single player for now).
+-- Every kind of water is a way into another world: puddles lead under the island, the rest is in PuddleOther (built by ServerStorage.WorldOther).
 -- Where to change things: fish, umbrellas and rewards = ReplicatedStorage.PuddleGoods, saving = ServerScriptService.PlayerSaves, boats = PuddleBoat, sounds = PuddleSound, what Plop says = PuddleGuide,
 -- islands = ServerStorage.WorldIsles (build tool). Numbers for the feel of the game are right below.
 local Players = game:GetService("Players")
@@ -28,12 +29,14 @@ end
 local Rig, Portal, Weather, Wind = get("PuddleRig"), get("PuddlePortal"), get("PuddleWeather"), get("PuddleWind")
 local Sound, World, Fish = get("PuddleSound"), get("PuddleWorld"), get("PuddleFish")
 local Boat, Puppet, Guide = get("PuddleBoat"), get("PuddlePuppet"), get("PuddleGuide")
+local Other = get("PuddleOther")
+local Jobs = get("PuddleJobs")
 local Town = script.Parent:FindFirstChild("PuddleTown") and get("PuddleTown")
 
 local CFG = {
 	TUTORIAL = true,              -- set to false to skip Plop while you're testing
 	STORM = 90, DRY = 8,          -- seconds of rain / seconds between storms
-	WALK = 16, SWIM = 24, TOW = 20, -- walking / swimming / swimming with a tired catch
+	WALK = 16, SWIM = 24, TOW = 20, FLOAT = 20, JUMP = 15, -- walking / swimming / swimming with a tired catch / walking and jumping in the sky
 	AIM_PIXELS = 260, ROPE = 12,
 	PULL_DRAIN = 24, RIDE_DRAIN = 4, -- creature energy lost per second
 	GRIP_COST = 30, GRIP_REGEN = 24, BUMP_COST = 30,
@@ -46,11 +49,12 @@ local player = Players.LocalPlayer
 local street = workspace:WaitForChild("PuddleTest"):WaitForChild("Street")
 local kit = RS:WaitForChild("LowPolyKit")
 local rng = Random.new()
-local SEA = {key = "Sea"}
 local HOME = World.Home
 
-local state, here = "street", nil -- "street" = islands and open sea, "below" = the puddle world under the island `here`
-local inSea, under, dryFor = false, false, 0 -- swimming in the sea / head under water
+local state, here = "street", nil -- "street" = the islands, "below" = the puddle world under the island `here`, "other" = one of the worlds in PuddleOther
+local place = nil -- which other world you're in
+local inSea, under, dryFor = false, false, 0 -- swimming in open water there / head under water
+local lastDry, leftBoat, landedFor = Vector3.new(-34, 6, 36), -99, 0 -- where you come back to
 local rain, dry = CFG.STORM, 0
 local hooked, tired, grip, energy = nil, false, 100, 0
 local pulling, bumpAt, enterAt, rollFrom, hookAfter, reelAt = false, 0, 0, 0, 0, 0
@@ -89,25 +93,25 @@ end
 ---------------------------------------------------------------- mood: how the air and water look
 local air = Lighting:FindFirstChildOfClass("Atmosphere")
 local grade, dof, sky = Lighting:FindFirstChild("Grade"), Lighting:FindFirstChildOfClass("DepthOfFieldEffect"), Lighting:FindFirstChildOfClass("Sky")
-local moodKind, moodDepth
-local function mood(kind, depth)
+local moodKind, moodDepth, soaked -- soaked: what you see right now is under water
+local DAY, SEA_COLOR = Lighting.ClockTime, workspace.Terrain.WaterColor
+local AIR = {dens = 0.27, haze = 1.3, col = rgb(204, 224, 238), decay = rgb(130, 172, 206), expo = 0, amb = rgb(124, 130, 144), tint = rgb(255, 250, 240)}
+local POCKET = {dens = 0.4, haze = 2.6, col = rgb(64, 140, 184), decay = rgb(28, 90, 142), expo = 0.12, amb = rgb(138, 170, 186), tint = rgb(210, 240, 246), wet = true}
+local function deep(d) -- darker the deeper you go
+	return {dens = 0.4 + 0.16 * d, haze = 2.6, col = rgb(72, 160, 196):Lerp(rgb(16, 44, 82), d), decay = rgb(34, 104, 150):Lerp(rgb(8, 24, 52), d), expo = 0.1 - 0.75 * d, amb = rgb(142, 174, 188):Lerp(rgb(74, 98, 136), d), tint = rgb(212, 241, 246):Lerp(rgb(176, 206, 240), d), wet = true}
+end
+local function mood(kind, depth, look)
 	depth = math.floor((depth or 0) * 30 + 0.5) / 30
 	if kind == moodKind and depth == moodDepth then return end
 	moodKind, moodDepth = kind, depth
-	local wet = kind ~= "air"
-	local dens, haze, col, decay, expo, amb, tint = 0.27, 1.3, rgb(204, 224, 238), rgb(130, 172, 206), 0, rgb(124, 130, 144), rgb(255, 250, 240)
-	if kind == "pocket" then
-		dens, haze, col, decay, expo, amb, tint = 0.4, 2.6, rgb(64, 140, 184), rgb(28, 90, 142), 0.12, rgb(138, 170, 186), rgb(210, 240, 246)
-	elseif kind == "sea" then -- darker the deeper you go
-		dens, haze = 0.4 + 0.16 * depth, 2.6
-		col, decay = rgb(72, 160, 196):Lerp(rgb(16, 44, 82), depth), rgb(34, 104, 150):Lerp(rgb(8, 24, 52), depth)
-		expo, amb, tint = 0.1 - 0.75 * depth, rgb(142, 174, 188):Lerp(rgb(74, 98, 136), depth), rgb(212, 241, 246):Lerp(rgb(176, 206, 240), depth)
-	end
-	if air then air.Density, air.Haze, air.Color, air.Decay = dens, haze, col, decay end
-	Lighting.ExposureCompensation, Lighting.Ambient, Lighting.OutdoorAmbient = expo, amb, amb
-	workspace.Terrain.WaterTransparency = wet and 0.55 or 0.2 -- a clean blue sea from above, clear water when you're in it
+	local m = look or kind == "air" and AIR or kind == "pocket" and POCKET or deep(depth)
+	local wet = m.wet == true
+	soaked = wet
+	if air then air.Density, air.Haze, air.Color, air.Decay = m.dens, m.haze, m.col, m.decay end
+	Lighting.ExposureCompensation, Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.ClockTime = m.expo, m.amb, m.amb, m.clock or DAY
+	workspace.Terrain.WaterTransparency, workspace.Terrain.WaterColor = wet and 0.55 or 0.2, m.water or SEA_COLOR -- a clean blue sea from above, clear water when you're in it
 	if sky then sky.CelestialBodiesShown = not wet end
-	if grade then grade.TintColor, grade.Saturation, grade.Contrast = tint, wet and 0.08 or 0, wet and 0.1 or 0.04 end
+	if grade then grade.TintColor, grade.Saturation, grade.Contrast = m.tint, wet and 0.08 or 0, wet and 0.1 or 0.04 end
 	if dof then dof.Enabled, dof.FocusDistance, dof.InFocusRadius, dof.NearIntensity, dof.FarIntensity = wet, 22, 54, 0, 0.25 end
 	Sound.underwater(wet)
 end
@@ -125,7 +129,10 @@ UI.buildMap(World.isles, World.holes)
 ---------------------------------------------------------------- umbrella + line
 local openU, stick, a0, a1, line
 local function reflect() -- your twin in the puddles
-	if char and rig then for _, p in World.puddles do if p.street then p.street:setMe(char, {openU, stick}) end end end
+	if char and rig then
+		for _, p in World.puddles do if p.street then p.street:setMe(char, {openU, stick}) end end
+		Other.dressed(char, {openU, stick})
+	end
 end
 local function equip(i) -- always builds a fresh umbrella and line, so nothing depends on the old ones surviving
 	equipped = i
@@ -149,7 +156,7 @@ local glow = Instance.new("Highlight")
 glow.FillTransparency, glow.OutlineColor, glow.Enabled, glow.Parent = 0.85, Color3.new(1, 1, 1), false, workspace
 -- take the umbrella out / put it on your back
 local function toggleUmbrella()
-	if state ~= "street" or inSea or not rig then return end
+	if state == "below" or inSea or place and place.air or not rig then return end
 	usedUmbrella = true
 	rig:hold(not rig.held)
 	UI.select(rig.held)
@@ -211,6 +218,15 @@ for _, i in World.isles do
 		i.prompt = pr
 	end
 end
+for _, w in Other.ways do
+	if w.kind ~= "fall" then
+		local pr = Instance.new("ProximityPrompt")
+		pr.Name, pr.ActionText, pr.ObjectText, pr.MaxActivationDistance, pr.RequiresLineOfSight = "WayPrompt", "Hop in", w.kind, w.kind == "well" and 9 or w.kind == "tank" and 10 or 6.5, false
+		pr.Parent = w.part
+		w.prompt = pr
+	end
+end
+local visit -- into another world, see below
 local rangIt, openedAt = false, nil
 Prompts.PromptTriggered:Connect(function(p)
 	openedAt = hrp and hrp.Position
@@ -221,6 +237,9 @@ Prompts.PromptTriggered:Connect(function(p)
 		for _, i in World.isles do if i.prompt == p then dockAt = i end end
 		UI.refreshBoats(Boat.LIST, Boat.have, coins)
 		UI.openBoats(UI.anyOpen() ~= "Boats")
+	elseif p.Name == "JobPrompt" then Jobs.ask()
+	elseif p.Name == "WayPrompt" then
+		for _, w in Other.ways do if w.prompt == p and state == "street" and not Guide.active and not Boat.riding then Other.splash(w) visit(Other.places[w.to]) break end end
 	elseif p.Name == "RingBell" then
 		World.ring()
 		for k = 0, 2 do task.delay(k * 0.72, Sound.play, "bell", {volume = 1 - k * 0.25, pitch = 0.62}) end
@@ -272,24 +291,35 @@ local function unhook()
 	line.Enabled = false
 	a1.Parent = stick
 	release()
+	if rig and place and place.air then rig:swim(false) end
 end
 local PLUNGE = 0.6
-local function go(newState, pos, pud)
-	state, enterAt, rollFrom = newState, os.clock(), math.pi
-	here = pud and pud.isle or nil
-	inSea, under = false, false
-	breath, grip = lungs(), 100
+local GRAVITY = workspace.Gravity
+local function legs() -- how you walk and jump here
+	local up = place and place.air
+	workspace.Gravity = up and GRAVITY * 0.6 or GRAVITY
+	hum.JumpHeight = up and CFG.JUMP or 7.2
+	return up and CFG.FLOAT or CFG.WALK
+end
+local function go(newState, pos, pud, to) -- to: the other world, if that's where you're going
 	unhook()
+	state, place, enterAt, rollFrom = newState, to, os.clock(), math.pi
+	Other.show(to) -- before you get there
+	here = pud and pud.isle or nil
+	inSea, under, landedFor = false, false, 0
+	breath, grip = lungs(), 100
 	UI.closeAll()
 	local isBelow = newState == "below"
-	hum.WalkSpeed = isBelow and CFG.SWIM or CFG.WALK
+	local dives = isBelow or to and to.deep
+	local walk = legs()
+	hum.WalkSpeed, act.fly = dives and CFG.SWIM or walk, nil
 	hrp.CFrame = CFrame.new(pos) * hrp.CFrame.Rotation
-	hrp.AssemblyLinearVelocity = Vector3.zero
-	plungeUntil = isBelow and os.clock() + PLUNGE or 0
-	if isBelow then mover.VectorVelocity, mover.Enabled = V(0, -40, 0), true end
+	hrp.AssemblyLinearVelocity = to and not dives and V(0, -30, 0) or Vector3.zero
+	plungeUntil = dives and os.clock() + PLUNGE or 0
+	if dives then mover.VectorVelocity, mover.Enabled = V(0, -40, 0), true end
 	if rig then
-		rig:shelter(not isBelow and rain > 0)
-		rig:cut(isBelow)
+		rig:shelter(to and to.air or not dives and not to and rain > 0)
+		rig:cut(dives == true)
 		UI.select(true)
 	end
 	local win = pud and pud[isBelow and "below" or "street"]
@@ -297,8 +327,8 @@ local function go(newState, pos, pud)
 		win:burst()
 		Weather.crown(win.center, isBelow and -0.6 or 1, win.r)
 	end
-	mood(isBelow and "pocket" or "air")
-	Sound.play("dive", {pitch = isBelow and 0.95 or 1.12})
+	if to and to.look then mood(to.key, 0, to.look.air) elseif to then mood("sea", 0.3) else mood(isBelow and "pocket" or "air") end
+	Sound.play("dive", {pitch = (isBelow or to) and 0.95 or 1.12})
 	Sound.play("bubbles")
 	UI.flash()
 	local cam = workspace.CurrentCamera
@@ -350,6 +380,78 @@ local function radiusOf(p)
 end
 local function flat(a, b) return ((a - b) * V(1, 0, 1)).Magnitude end
 
+---------------------------------------------------------------- the other worlds: in and out
+local seenWorlds, leftAt = {}, nil
+function visit(to)
+	if not to then return end
+	leftAt = leftAt or hrp.Position
+	go("other", to.drop, nil, to)
+	local first = not seenWorlds[to.key]
+	seenWorlds[to.key] = true
+	UI.arrive(to.title, first and "New world!  +" .. Goods.WORLD .. " coins" or nil)
+	if first then
+		coins += Goods.WORLD
+		Save.tell("world", to.key)
+		showBag()
+		Sound.tune({0, 5, 9, 12, 17, 21}, 0.1)
+		Sound.play("sparkle")
+	else
+		Sound.tune({0, 7, 12}, 0.12, 0.6)
+	end
+end
+local function comeHome(why) -- with your catch, if you were bringing one
+	local c = hooked and tired and not why and hooked or nil
+	local lost = hooked and not c
+	local aboard = leftBoat > 0 and Boat.alive()
+	go("street", aboard and Boat.model.PrimaryPart.Position + V(0, 5, 0) or lastDry)
+	leftBoat, leftAt = -99, nil
+	Weather.crown(hrp.Position - V(0, 2, 0), 1, 5)
+	if aboard then
+		local at = lastDry
+		task.spawn(function() -- the server puts you back in your seat
+			for _ = 1, 4 do if Boat.aboard() then return end task.wait(0.25) end
+			if state == "street" and hrp then hrp.CFrame = CFrame.new(at) end
+		end)
+	end
+	if c then landed(c) end
+	if why then
+		UI.shout(lost and why .. "... it got away" or why, BAD)
+		Sound.tune({0, -3, -7}, 0.13)
+	end
+end
+local shoreCast = RaycastParams.new()
+shoreCast.FilterType, shoreCast.IgnoreWater, shoreCast.FilterDescendantsInstances = Enum.RaycastFilterType.Include, true, {street, workspace.World}
+local function ashore(pos) -- hopping out of a boat: onto the dock, or the nearest bit of land you could jump to
+	for _, i in World.isles do
+		local stand = i.dock and i.dock:GetAttribute("Stand")
+		if stand and flat(stand, pos) < 44 then return stand + V(0, 1, 0) end
+	end
+	if World.hole(pos) then return nil end -- over a blue hole you want to go in. The buoy in the middle isn't land
+	for r = 8, 24, 4 do
+		for k = 0, 11 do
+			local x, z = pos.X + math.cos(k * 0.524) * r, pos.Z + math.sin(k * 0.524) * r
+			local hit = workspace:Raycast(V(x, 26, z), V(0, -26, 0), shoreCast)
+			if hit and hit.Instance.Name ~= "Buoy" and hit.Position.Y > 1 and hit.Position.Y < 14 and hit.Normal.Y > 0.7 then return hit.Position + V(0, 3.4, 0) end
+		end
+	end
+end
+local function touchSea(pos)
+	Sound.play("splash")
+	Weather.crown(V(pos.X, 0.2, pos.Z), 0.8, 5)
+	if Guide.active then -- not yet!
+		hrp.CFrame, hrp.AssemblyLinearVelocity = CFrame.new(ashore(pos) or lastDry), Vector3.zero
+		Guide.wrongWater()
+		return
+	end
+	if World.canal(pos) then
+		local best
+		for _, p in World.puddles do if p.isle == World.Town and (not best or flat(p.up.Position, pos) < flat(best.up.Position, pos)) then best = p end end
+		if best and World.ready(best.isle) then go("below", best.down.Position - V(0, 8, 0), best) return end
+	end
+	local h = World.hole(pos)
+	visit(h and Other.hole(h) or Other.places.Sky)
+end
+
 ---------------------------------------------------------------- what the server remembers about you
 local met = false
 Save.listen(function(s) -- its numbers always win over what this screen made of it
@@ -359,9 +461,11 @@ Save.listen(function(s) -- its numbers always win over what this screen made of 
 		if u.key == s.umbrella and i ~= equipped then equip(i) end
 	end
 	for _, b in Boat.LIST do Boat.have[b.key] = s.boats[b.key] end
+	Jobs.heard(s, not met)
 	if not met then -- just joined: the islands on your map and your last catches
 		met = true
 		for _, i in World.isles do i.seen = i.seen or s.isles[i.key] end
+		for key in s.done do if key:sub(1, 6) == "world_" then seenWorlds[key:sub(7)] = true end end
 		for n = #s.bag, 1, -1 do
 			local k = Fish.KINDS[s.bag[n].name]
 			if k then table.insert(bag, 1, {name = k.name, kg = s.bag[n].kg, color = k.color}) putInTank(k) end
@@ -386,7 +490,8 @@ local function setup(c)
 	turner.Parent = hrp
 	lamp = Instance.new("PointLight")
 	lamp.Color, lamp.Range, lamp.Brightness, lamp.Enabled, lamp.Parent = rgb(255, 226, 180), 34, 0, false, hrp
-	state, here, inSea, under, rig = "street", nil, false, false, nil
+	rig, state, here, place, inSea, under, leftBoat, leftAt = nil, "street", nil, nil, false, false, -99, nil
+	legs()
 	equip(equipped)
 	unhook()
 	mood("air")
@@ -419,6 +524,7 @@ end
 
 ---------------------------------------------------------------- aiming + input
 local function wet() return state == "below" or inSea end
+local function wild() return wet() or place ~= nil and place.air == true end -- anywhere you can hook something
 local function findTarget()
 	local cam = workspace.CurrentCamera
 	local aim = UIS.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and UIS:GetMouseLocation() or cam.ViewportSize / 2
@@ -434,13 +540,14 @@ local function findTarget()
 	return best
 end
 local function tryHook()
-	if not wet() or hooked or not hrp or os.clock() < hookAfter or plungeUntil > 0 or UI.anyOpen() then return end
+	if not wild() or hooked or not hrp or os.clock() < hookAfter or plungeUntil > 0 or UI.anyOpen() then return end
 	local c = findTarget()
 	if c then
 		hooked, tired, energy, grip = c, false, c.kind.energy, 100
 		line.Color, line.Enabled = ColorSequence.new(Color3.new(1, 1, 1)), true
 		a1.Parent, a1.Position = c.model.Core, Vector3.zero -- tie the line to the fish itself
 		hum.PlatformStand = true
+		if place and place.air then rig:swim(true) end
 		mover.VectorVelocity = hrp.AssemblyLinearVelocity
 		mover.Enabled, turner.Enabled = true, true
 		Sound.play("reel")
@@ -478,7 +585,7 @@ local api = {
 	noDive = function(on) noDive = on end,
 	noShops = function(on) for _, i in World.isles do if i.prompt then i.prompt.Enabled = not on end end end,
 	coins = function(n) coins += n Save.tell("tutorial") showBag() end,
-	gift = function() if not Boat.have.Driftwood then Boat.have.Driftwood, boatDue = true, true Save.tell("gift") end end,
+	gift = function() if not Boat.have.Driftwood then Boat.have.Driftwood = true Save.tell("gift") end boatDue = not Boat.alive() end, -- back after leaving halfway: you own it, but it still has to come
 	boatAt = function() return Boat.alive() and Boat.model.PrimaryPart.Position or nil end,
 	tameFish = function(at)
 		Fish.setZone(HOME.den, at)
@@ -500,7 +607,7 @@ function begin()
 	UI.loading(false)
 	local s = Save.state
 	if s and s.done.tutorial then -- you've been here before
-		Guide.again(api, s.done.dive)
+		Guide.again(api)
 		finishedAt = os.clock()
 		local n = 0
 		for _, i in World.isles do if i.seen then n += 1 end end
@@ -524,9 +631,11 @@ local function drawPuddles(dt)
 	local now, cam = os.clock(), workspace.CurrentCamera
 	local eye, w = cam.CFrame.Position, wetness()
 	local below = state == "below"
-	local sunk = below or eye.Y < -0.3
-	if below then mood("pocket") elseif sunk then mood("sea", math.clamp((-eye.Y - 18) / 130, 0, 1)) else mood("air") end
-	Wind.update(dt, now, w, sunk, eye, below)
+	local sunk = below or eye.Y < (place and place.level or place and -1e9 or 0) - 0.3
+	if place and place.look then mood(place.key .. (sunk and "_under" or ""), 0, sunk and place.look.under or place.look.air)
+	elseif below then mood("pocket") elseif sunk then mood("sea", math.clamp((-eye.Y - 18) / 130, 0, 1)) else mood("air") end
+	Wind.update(dt, now, w, sunk or place ~= nil, eye, below)
+	Other.update(dt, now, place, eye, char, char and rig and {openU, stick} or nil)
 
 	local best, bestD = nil, 60
 	for _, p in World.puddles do
@@ -569,7 +678,7 @@ local function drawPuddles(dt)
 			for _, side in {"street", "below"} do if p[side] then p[side]:destroy() p[side] = nil end end
 		end
 	end
-	Weather.update(dt, eye, cam.CFrame.LookVector, w, sunk, function(at)
+	Weather.update(dt, eye, cam.CFrame.LookVector, place and 0 or w, sunk, function(at)
 		for _, p in World.puddles do
 			if p.on and p.street and p.d < 90 then
 				local o = at - p.street.center
@@ -589,7 +698,7 @@ local function drawPuddles(dt)
 	elseif cam.FieldOfView > 70.3 and now - enterAt > 1 then
 		cam.FieldOfView += (70 - cam.FieldOfView) * math.min(1, dt * 5)
 	end
-	UI.drawMap(hrp and hrp.Position or eye, cam.CFrame.LookVector, Boat.alive() and Boat.model.PrimaryPart.Position or nil)
+	UI.drawMap(leftAt or hrp and hrp.Position or eye, cam.CFrame.LookVector, Boat.alive() and Boat.model.PrimaryPart.Position or nil)
 end
 
 ---------------------------------------------------------------- the tug of war
@@ -623,7 +732,7 @@ local function fight(now, dt, steer)
 		Guide.bonk()
 	end
 	if calm then grip = math.max(grip, 12) end -- you can't lose the first one
-	if state == "street" and pos.Y > -2.5 then vel = V(vel.X, math.min(vel.Y, -3), vel.Z) end
+	if place and place.level and pos.Y > place.level - 2.5 then vel = V(vel.X, math.min(vel.Y, -3), vel.Z) end
 	mover.VectorVelocity = mover.VectorVelocity:Lerp(vel, math.min(1, dt * 7))
 	if math.abs(to.Unit.Y) < 0.98 then turner.CFrame = CFrame.lookAlong(Vector3.zero, to.Unit) end
 	if grip <= 0 then
@@ -637,7 +746,8 @@ local function fight(now, dt, steer)
 		tired = true
 		release()
 		Sound.tune({0, 7, 12}, 0.07)
-		UI.shout(state == "below" and "It's worn out. Get to a puddle!" or "It's worn out. Swim up for air!", GOOD)
+		if place and place.air then rig:swim(false) end
+		UI.shout(state == "below" and "It's worn out. Get to a puddle!" or place.air and "It's worn out. Bring it down to land!" or place.deep and "It's worn out. Get it out of here!" or "It's worn out. Swim up for air!", GOOD)
 	end
 end
 
@@ -650,19 +760,23 @@ local function washUp(isle, why)
 	Sound.tune({0, -3, -7}, 0.13)
 end
 local function water(now, dt, pos)
-	-- in or out of the sea?
 	local s = hum:GetState()
-	if state == "street" then
-		local swim = not Boat.riding and pos.Y < 3 and (s == Enum.HumanoidStateType.Swimming or hooked ~= nil or inSea and pos.Y < -3)
+	local L = place and place.level
+	if state == "street" then -- any water you fall into takes you somewhere else
+		if not Boat.riding and pos.Y < 3 and s == Enum.HumanoidStateType.Swimming and now - enterAt > 0.8 then touchSea(pos) return end
+	elseif L then -- in or out of the water there?
+		local swim = pos.Y < L + 3 and (s == Enum.HumanoidStateType.Swimming or hooked ~= nil or inSea and pos.Y < L - 3 or place.deep)
 		dryFor = swim and 0 or dryFor + dt
 		if swim and not inSea then
 			inSea = true
-			local hard = math.clamp(-hrp.AssemblyLinearVelocity.Y / 40, 0.25, 1)
-			Sound.play(hard > 0.6 and "dive" or "splash", {volume = 0.5 + hard * 0.6})
-			Weather.crown(V(pos.X, 0.2, pos.Z), 0.3 + hard * 0.7, 3 + hard * 3)
+			if not place.deep then
+				local hard = math.clamp(-hrp.AssemblyLinearVelocity.Y / 40, 0.25, 1)
+				Sound.play(hard > 0.6 and "dive" or "splash", {volume = 0.5 + hard * 0.6})
+				Weather.crown(V(pos.X, L + 0.2, pos.Z), 0.3 + hard * 0.7, 3 + hard * 3)
+			end
 			hum.WalkSpeed = CFG.SWIM
 			if rig then rig:swim(true) UI.select(true) end
-		elseif inSea and (dryFor > 0.22 or Boat.riding) then
+		elseif inSea and dryFor > 0.22 then
 			inSea, under = false, false
 			if hooked then unhook() end
 			hum.WalkSpeed = CFG.WALK
@@ -671,10 +785,10 @@ local function water(now, dt, pos)
 		end
 		local head = pos + hrp.CFrame.UpVector * 1.5
 		local was = under
-		under = inSea and head.Y < (under and 0.1 or -0.5)
+		under = inSea and head.Y < L + (under and 0.1 or -0.5)
 		if was and not under then
 			Sound.play("splash", {volume = 0.7})
-			Weather.crown(V(pos.X, 0.2, pos.Z), 0.4, 3)
+			Weather.crown(V(pos.X, L + 0.2, pos.Z), 0.4, 3)
 			if breath < lungs() * 0.5 then Sound.tune({0, 5}, 0.09) end
 		elseif under and not was then
 			Sound.play("bubbles", {volume = 1.4})
@@ -688,7 +802,7 @@ local function water(now, dt, pos)
 		if k ~= lastKick then
 			lastKick = k
 			if act.speed > 0.35 then
-				if state == "street" and not under then Sound.play("stroke")
+				if state == "other" and not under then Sound.play("stroke")
 				elseif rng:NextNumber() < 0.3 then Sound.play("bubbles", {volume = 0.5}) end
 			end
 		end
@@ -699,7 +813,7 @@ local function water(now, dt, pos)
 	if down then breath -= dt * (hooked and not tired and pulling and CFG.PULL_AIR or 1)
 	else breath = math.min(lungs(), breath + dt * lungs() / 1.4) end
 	if calm then breath = math.max(breath, lungs() * 0.35) end
-	if breath <= 0 then washUp(here or World.nearest(pos), "Out of breath") return end
+	if breath <= 0 then if place then comeHome("Out of breath") else washUp(here, "Out of breath") end return end
 
 	-- land the catch: through a puddle, or up to the surface of the sea
 	if plungeUntil > 0 then -- shoot down, slow to a stop, then it's normal swimming
@@ -729,37 +843,34 @@ local function water(now, dt, pos)
 				end
 			end
 		end
-	elseif state == "street" and hooked and tired and inSea and not under then
+	elseif place and not place.deep and hooked and tired and inSea and not under then
 		local c = hooked
 		unhook()
 		landed(c)
 	end
-	if pulling and not hooked and wet() then tryHook() end
+	if pulling and not hooked and wild() then tryHook() end
 end
 
 ---------------------------------------------------------------- main loop
-local zoneAt, thunderAt, floorAt, seaFor, burnAt = 0, os.clock() + 20, 0, 0, 0
+local zoneAt, thunderAt, burnAt = 0, os.clock() + 20, 0
 local flung, flungFrom = Vector3.zero, -9
 local function pickZone(pos)
 	if state == "below" then return here.den end
-	if inSea or Boat.riding then
-		local h = inSea and World.hole(pos)
-		return h and pos.Y < -34 and h.den or SEA -- deep in a blue hole lives something else
-	end
+	if place then return place.den end
 	local isle, d = World.nearest(pos)
-	return isle.den and d < 12 and isle.den or SEA
+	return isle.den and d < 12 and not Boat.riding and isle.den or nil
 end
 local function hintText(target, pos)
 	if Guide.active then return Guide.hint or "" end
 	local d = UIS.PreferredInput
 	local touch, pad = d == Enum.PreferredInput.Touch, d == Enum.PreferredInput.Gamepad
 	local key = touch and "the button" or pad and "R2" or "click"
-	if hooked and tired then return state == "below" and "Swim up into a puddle" or "Swim up to the surface" end
+	if hooked and tired then return state == "below" and "Swim up into a puddle" or place.air and "Bring it down to land" or place.deep and "Swim up and out" or "Swim up to the surface" end
 	if hooked then return "Hold " .. key .. " to pull, let go to rest" end
 	if target then return "Hold " .. key .. " to hook the " .. target.kind.name end
 	if state == "below" then return "Swim where you look" end
 	if Boat.riding then return math.abs(Boat.speed) < 4 and (touch and "Steer with the stick, jump to hop out" or pad and "Left stick to sail, A to hop out" or "W A S D to sail, Space to hop out") or "" end
-	if inSea then return under and "" or World.hole(pos) and "A blue hole! Look down and dive" or "Look down and swim to dive" end
+	if place then return os.clock() - enterAt < 11 and place.note or "" end
 	if rig and not usedUmbrella and not rig.held then return touch and "Tap slot 1 for your umbrella" or "Press 1 for your umbrella" end
 	for _, p in World.puddles do if p.d and p.d < 70 then return rain > 0 and "Jump into a puddle" or "Waiting for rain..." end end
 	return ""
@@ -794,7 +905,7 @@ local function step(dt)
 	if not alive then Sound.update(dt) return end
 
 	local pos = hrp.Position
-	World.update(dt, now, pos, curtain and 900 or 60)
+	World.update(dt, now, pos, (curtain or now - enterAt < 1.5) and 900 or 60, place ~= nil)
 	local riding = Boat.update(dt, now, hum)
 	if riding ~= wasRiding then
 		wasRiding = riding
@@ -805,6 +916,9 @@ local function step(dt)
 			player.CameraMinZoomDistance = 10 + Boat.kind.length * 0.75
 		else
 			player.CameraMinZoomDistance, player.CameraMaxZoomDistance = 0.5, 15
+			local to = ashore(pos)
+			leftBoat = to and -99 or now
+			if to then hrp.CFrame, hrp.AssemblyLinearVelocity = CFrame.new(to) * hrp.CFrame.Rotation, Vector3.zero end
 			task.delay(0.3, function() player.CameraMaxZoomDistance = 128 end)
 		end
 	end
@@ -821,22 +935,48 @@ local function step(dt)
 		zoneAt = now + 0.3
 		local z = pickZone(pos)
 		Fish.setZone(z, pos)
-		if z == SEA then -- schools of little fish keep you company at sea
-			if flat(Wind.den, pos) > 120 or Wind.den.Y < -100 then
-				local a = rng:NextNumber(0, 6.28)
-				local x, zz = pos.X + math.cos(a) * 45, pos.Z + math.sin(a) * 45
-				Wind.den = V(x, math.clamp(Fish.floor(x, zz) + 20, -60, -14), zz)
-			end
-		else
-			Wind.den = V((z.min.X + z.max.X) / 2, -152, (z.min.Z + z.max.Z) / 2)
-		end
+		if z then Wind.den = V((z.min.X + z.max.X) / 2, place and (z.min.Y + z.max.Y) / 2 or -152, (z.min.Z + z.max.Z) / 2) end
 		local isle, d = World.nearest(pos)
 		if d < 120 then Wind.hub = isle.at end
 	end
 	Fish.update(now, dt, pos, {who = hooked, tired = tired, pull = pulling, share = hooked and math.max(energy, 0) / hooked.kind.energy or 0, steer = steer, at = pos})
 
+	-- where you come back to, and all the other water
+	if state == "street" and not riding then
+		if hum.FloorMaterial ~= Enum.Material.Air and hum.FloorMaterial ~= Enum.Material.Water and pos.Y > 2 and not Other.close(pos) then lastDry = pos + V(0, 1, 0) if now - leftBoat > 4 then leftBoat = -99 end end
+		if not noDive and not Guide.active and now - enterAt > 1.2 then
+			for _, w in Other.ways do if (w.at - pos).Magnitude < 16 and Other.inside(w, pos) then Other.splash(w) visit(Other.places[w.to]) return end end
+		end
+	elseif place then
+		if place.air then
+			local ground = workspace:Raycast(pos, V(0, -400, 0), Fish.query)
+			local grounded = hum.FloorMaterial ~= Enum.Material.Air
+			landedFor = grounded and landedFor + dt or 0
+			if not hooked or tired then act.fly = Other.fly(dt, place, hrp, hum, hum.MoveDirection, grounded, ground and ground.Distance or 400) else act.fly = nil end
+			if not hooked then hum.WalkSpeed = act.fly == "glide" and Other.SPEED or CFG.FLOAT end -- your body steers itself towards WalkSpeed, also in the air
+			if hooked and tired and landedFor > 0.15 then
+				local c = hooked
+				unhook()
+				landed(c)
+			end
+		end
+		if not hooked or tired then
+			for _, w in place.ways do
+				if now - enterAt > 1.2 and Other.inside(w, pos) then
+					if w.to == "Home" then comeHome() else
+						local c = hooked
+						visit(Other.places[w.to])
+						if c then landed(c) end
+					end
+					return
+				end
+			end
+		end
+		if place.deep and (pos.Y > place.rim or flat(pos, place.center) > place.r) or place.bottom and pos.Y < place.bottom then comeHome(hooked and not tired and "It got away" or nil) return end
+	end
+
 	-- jump into a puddle
-	if state == "street" and not noDive and not inSea and not riding and now - enterAt > 1.2 then
+	if state == "street" and not noDive and not riding and now - enterAt > 1.2 then
 		for _, p in World.puddles do
 			local h = pos.Y - p.up.Position.Y
 			local r = radiusOf(p.up)
@@ -868,44 +1008,34 @@ local function step(dt)
 		end
 	end
 
-	-- diving lesson, once: when you go swimming in deep water, or after sailing for a while
-	if finishedAt and not Guide.taught and not Guide.active and now > floorAt then
-		floorAt = now + 0.5
-		local f = Fish.floor(pos.X, pos.Z)
-		local _, d = World.nearest(pos)
-		local good = state == "street" and d > 40 and f < -18 and f > -75 and (inSea or riding and now - finishedAt > 40)
-		seaFor = good and seaFor + 0.5 or 0
-		if seaFor > (inSea and 1 or 3) then Guide.dive() Save.tell("dive") end
-	end
-
-	local target = wet() and not hooked and findTarget() or nil
-	if rig and state == "street" and not inSea then rig:shelter(rain > 0) end
+	local target = wild() and not hooked and findTarget() or nil
+	if rig and state == "street" then rig:shelter(rain > 0) end
 	UI.hint(hintText(target, pos))
 	glow.Adornee, glow.Enabled = target and target.model or nil, target ~= nil
-	UI.Touch.Visible = wet() and UIS.PreferredInput == Enum.PreferredInput.Touch
+	UI.Touch.Visible = wild() and UIS.PreferredInput == Enum.PreferredInput.Touch
 	local fighting = hooked ~= nil and not tired
 	UI.fight(fighting, fighting and hooked.kind.name or "", fighting and energy / hooked.kind.energy or 0, grip / 100, fighting and hooked.kind.color or nil)
-	local low = UI.breath(state == "below" or under or inSea and breath < lungs() * 0.97, breath / lungs(), now, under and ("Breath      %d deep"):format(-pos.Y) or nil)
+	local low = UI.breath(state == "below" or under or inSea and breath < lungs() * 0.97, breath / lungs(), now, under and ("Breath      %d deep"):format(place.level - pos.Y) or nil)
 	if low > 0 and now - lastBeat > 0.95 - low * 0.45 then
 		lastBeat = now
 		Sound.play("pop", {note = -15, volume = 1.2})
 		task.delay(0.16, Sound.play, "pop", {note = -17, volume = 0.8})
 	end
-	local dark = under and math.clamp((-pos.Y - 40) / 90, 0, 1) or 0
+	local dark = place and place.deep and math.clamp((-pos.Y - 40) / 90, 0, 1) or 0
 	lamp.Enabled, lamp.Brightness = dark > 0.02, dark * 1.3
 
 	-- what you hear around you
 	local _, off = World.nearest(pos)
-	local dip = moodKind ~= "air"
-	Sound.loop("rain", (state == "street" and not dip) and wetness() * 0.9 or 0)
-	Sound.loop("sea", state == "street" and not dip and math.clamp(1 - math.abs(off) / 160, 0.45, 1) or 0)
+	local dip, hum2 = soaked, place and Other.HUM[place.key]
+	Sound.loop("rain", hum2 and hum2[1] == "rain" and hum2[2] or state == "street" and not dip and wetness() * 0.9 or 0, hum2 and hum2[1] == "rain" and hum2[3] or 1)
+	Sound.loop("sea", hum2 and hum2[1] == "sea" and hum2[2] or state == "street" and not dip and math.clamp(1 - math.abs(off) / 160, 0.45, 1) or 0, hum2 and hum2[1] == "sea" and hum2[3] or 1)
 	Sound.loop("gulls", state == "street" and not dip and off < 60 and rain <= 20 and 1 or 0)
 	Sound.loop("deep", dip and 1 or 0)
 	Sound.update(dt)
 
 	if rig then
 		local on = hum:GetState()
-		act.mode = riding and "sit" or hooked and not tired and "drag" or wet() and (hooked and "tow" or "swim") or "land"
+		act.mode = riding and "sit" or hooked and not tired and "drag" or act.fly and "land" or wet() and (hooked and "tow" or "swim") or "land"
 		act.vel, act.pulling, act.steer = hrp.AssemblyLinearVelocity, pulling, riding and Boat.steer or 0
 		act.speed = math.clamp(act.vel.Magnitude / (hum.WalkSpeed * 0.8), 0, 1)
 		act.grounded = on ~= Enum.HumanoidStateType.Freefall and on ~= Enum.HumanoidStateType.Jumping
@@ -923,7 +1053,7 @@ local function step(dt)
 		end
 	end
 	Guide.update(dt, now)
-	if Town then Town.update(dt, now, pos, {rain = rain, storm = CFG.STORM, dry = dry, gap = CFG.DRY, out = not dip, busy = riding or inSea or Guide.active or UI.anyOpen() ~= nil}) end
+	if Town then Town.update(dt, now, pos, {rain = rain, storm = CFG.STORM, dry = dry, gap = CFG.DRY, out = not dip, busy = riding or place ~= nil or Guide.active or UI.anyOpen() ~= nil}) end
 	Puppet.flush()
 end
 
