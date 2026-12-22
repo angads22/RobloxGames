@@ -9,3 +9,6 @@ __pycache__/
 *.mp3
 *.ogg
 .env
+# pictures and models the Blender and map scripts make
+puddles/models/out/
+puddles/tools/out/
