@@ -25,6 +25,8 @@ local function tidy(d) -- a brand-new player, or an older save with whatever is 
 	local first = Goods.UMBRELLAS[1].key
 	d.umbrellas[first] = true
 	if not d.umbrellas[d.umbrella or ""] then d.umbrella = first end
+	local j = d.job
+	if j ~= nil and not (type(j) == "table" and Goods.FISH[j.fish or ""] and type(j.n) == "number" and type(j.got) == "number" and type(j.pay) == "number") then d.job = nil end
 	return d
 end
 local function nap(try) task.wait(2 ^ (try - 1) * (0.7 + 0.6 * math.random())) end -- longer each time, and not everybody at once
@@ -117,6 +119,22 @@ function RULES.catch(p, name, kg)
 	pay(p, Goods.worth(k, kg))
 	table.insert(bag, 1, {name = name, kg = math.round(kg * 10) / 10})
 	if #bag > Goods.BAG then table.remove(bag) end
+	local job = p.data.job
+	if job and job.fish == name then
+		job.got += 1
+		if job.got >= job.n then
+			pay(p, job.pay)
+			p.data.job, p.data.lastJob = nil, name
+		end
+	end
+end
+function RULES.job(p) -- take one from the board in town. You keep it until it's done
+	local town = workspace.World:FindFirstChild("Town")
+	if p.data.job or not town or not near(p, town:GetAttribute("Center"), town:GetAttribute("Radius") + 60) or p.data.job then return end
+	local pick = {}
+	for _, j in Goods.JOBS do if j.fish ~= p.data.lastJob then table.insert(pick, j) end end
+	local j = pick[math.random(#pick)]
+	p.data.job = {fish = j.fish, n = j.n, pay = j.pay, got = 0}
 end
 function RULES.chest(p, at, worth)
 	if typeof(at) ~= "Vector3" or at.Y > -9 and at.Y < 2000 or not between(worth, 1, 90) or not near(p, at, 40) then return end
@@ -177,7 +195,7 @@ ask.OnServerInvoke = function(player, what, ...)
 		if not ok then warn("PlayerSaves: " .. tostring(err)) end
 	end
 	local d = p.data
-	return {coins = d.coins, umbrella = d.umbrella, umbrellas = d.umbrellas, boats = d.boats, isles = d.isles, done = d.done, bag = d.bag, failed = p.failed}
+	return {coins = d.coins, umbrella = d.umbrella, umbrellas = d.umbrellas, boats = d.boats, isles = d.isles, done = d.done, bag = d.bag, job = d.job, failed = p.failed}
 end
 function Saves.hasBoat(player, key)
 	local p = live[player]

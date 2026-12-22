@@ -1,8 +1,8 @@
 # every kind of water: does it take you somewhere, and do you get back?
-# all of it, or one part: water.py sky, water.py ways, water.py boats
+# all of it, or one part: water.py sky, water.py ways, water.py boats, water.py job
 import subprocess,sys
 if len(sys.argv)<2: # each part starts a new game, so they can't get in each other's way
-    for q in [subprocess.Popen([sys.executable,__file__,p]) for p in ('sky','ways','boats')]: q.wait()
+    for q in [subprocess.Popen([sys.executable,__file__,p]) for p in ('sky','ways','boats','job')]: q.wait()
     sys.exit()
 part=sys.argv[1]
 from bot import *
@@ -51,5 +51,8 @@ b.Seat.HopIn.Triggered:Fire(PLAYER) STEP(0.4) local h = World.holes[3] b.Primary
 BOT.look = V(0.05, 1, 0).Unit BOT.move = V(1, 0, 0) for k = 1, 60 do STEP(0.2) if API.state() == "street" then break end end BOT.move = V(0, 0, 0) STEP(1.5) test("back in your boat", Boat.riding and API.state() == "street", tostring(HRP.Position))
 b.PrimaryPart.CFrame = CFrame.new(-150, 0.2, 300) STEP(0.5) BOT.jump = true STEP(0.6) BOT.jump = false STEP(1) test("open sea: the sky", where() == "Sky") put(V(330, 2880, -6000)) STEP(3) test("and back in your boat", Boat.riding, tostring(HRP.Position)) BOT.jump = true STEP(0.5) BOT.jump = false STEP(2)''','boats')
 t('the canal in town',r'''local f = workspace.World.Town:GetAttribute("Frame") put(CFrame.new(World.shore(World.Town)).p) STEP(4) put(f * V(70, 1, 51)) STEP(1.5) test("the town under the water", where() == "below", tostring(HRP.Position))''','sky')
+t('the job board',r'''local top = World.Town.top local pr = top:FindFirstChild("JobPrompt", true) test("it stands in town", pr ~= nil) put(pr.Parent.Position + V(0, 3, 0)) STEP(3) local S = require(PLAYER.PlayerScripts.PuddleSave) local J = require(PLAYER.PlayerScripts.PuddleJobs)
+game:GetService("ProximityPromptService").PromptTriggered:Fire(pr) STEP(0.6) test("you get a job", J.job ~= nil and UI.root.Big.Text:match("^Wanted") ~= nil, UI.root.Big.Text) test("the board shows it", J.job and pr.ObjectText:match("0 of") ~= nil, pr.ObjectText)
+local j = J.job local k = Fish.KINDS[j.fish] for _ = 1, j.n do S.tell("catch", j.fish, k.kg[1]) STEP(6) end S.tell("load") STEP(1) test("done", J.job == nil and pr.ObjectText == "Job board", pr.ObjectText)''','job')
 t('saving',r'''STEP(130) print("  " .. saved()) test("worlds are remembered", saved():match("world_Hole=true") ~= nil and saved():match("world_Sky=true") ~= nil)''','boats')
 print('GOOD',L.eval('GOOD'),'WRONG',L.eval('BAD'))

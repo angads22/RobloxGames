@@ -106,6 +106,16 @@ STORE.wait = 3 s.leave(p) STEP(0.1) STORE.wait = 0.2 local q = s.join(5) STEP(6)
 STEP(3) s.say(q, "catch", "Stormray", 18) s.leave(q) STEP(1) check("second visit saved", STORE.data.User_5.coins, 78 + 42) check("closed", STORE.data.User_5.lock, nil)''')
 t('asking while leaving before it opened','''
 local s = SERVER() STORE.wait = 1 local p = s.join(3) STEP(0.2) local f = s.ask(p, "load") STEP(0.1) s.leave(p) STEP(3) local a, done = f() check("answered", done, true) check("with nothing", a, nil)''')
+t('the job board','''
+local s = SERVER() local p = s.join(3) STEP(0.5) check("not from afar", s.say(p, "job").job, nil)
+p.root.Position = V(300, 5, -500) local j = s.say(p, "job").job check("a job", j ~= nil, true) check("only one at a time", SHOW(s.say(p, "job").job), SHOW(j))
+local k, c0, spent = GOODSLIST.FISH[j.fish], s.say(p, "load").coins, 0 s.say(p, "catch", "Voidray", 40) STEP(9) check("another fish doesn't count", s.say(p, "load").job.got, 0) c0 = s.say(p, "load").coins
+if j.n > 1 then s.say(p, "catch", j.fish, k.kg[1]) spent = 1 check("counted", s.say(p, "load").job.got, 1) end
+s.leave(p) STEP(1) local s2 = SERVER() p = s2.join(3) STEP(1) check("still there next time", s2.say(p, "load").job.got, spent)
+for _ = 1, j.n - spent do STEP(9) s2.say(p, "catch", j.fish, k.kg[1]) end local a = s2.say(p, "load") check("done", a.job, nil) check("paid", a.coins, c0 + j.n * GOODSLIST.worth(k, k.kg[1]) + j.pay)
+for _ = 1, 12 do p.root.Position = V(300, 5, -500) local n = s2.say(p, "job").job check("not the same one twice", n.fish ~= j.fish, true) break end''')
+t('odd saved jobs','''
+STORE.data.User_1 = {coins = 5, job = {fish = "Whale", n = 1, got = 0, pay = 9}} STORE.data.User_2 = {job = "x"} local s = SERVER() local p, q = s.join(1), s.join(2) STEP(0.5) check("thrown away", s.say(p, "load").job, nil) check("word", s.say(q, "load").job, nil)''')
 t('a cheater who never stops','''
 local s = SERVER() local p = s.join(3) STEP(0.5) for k = 1, 90 do s.say(p, "catch", "Old Trenchlight", 160) STEP(6) end check("stops at the most", s.say(p, "load").coins, 4000)
 STEP(601) s.say(p, "catch", "Old Trenchlight", 160) check("later it pays again", s.say(p, "load").coins, 4234)''')

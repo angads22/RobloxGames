@@ -49,4 +49,19 @@ G.FISH = {
 }
 for name, k in G.FISH do k.name = name k.model = k.model or name end
 function G.worth(k, kg) return math.round(k.value * (0.7 + 0.6 * (kg - k.kg[1]) / (k.kg[2] - k.kg[1]))) end -- heavier is worth more
+
+-- the job board in town: how many somebody wants of one fish, and where it lives. pay = what you get on top of the fish itself
+G.JOBS = {
+	{fish = "Puddle Perch", n = 3, where = "under any puddle"},
+	{fish = "Lanternfish", n = 3, where = "under any puddle"},
+	{fish = "Duskfin", n = 2, where = "under this town"},
+	{fish = "Pennyfin", n = 2, where = "under this town"},
+	{fish = "Stormray", n = 1, where = "rare, under any puddle"},
+	{fish = "Mossback", n = 2, where = "under Pinewatch"},
+	{fish = "Bonefin", n = 2, where = "under Bonesand"},
+	{fish = "Rust Snapper", n = 2, where = "under the Wreck"},
+	{fish = "Glimmerfin", n = 2, where = "under the Keys"},
+	{fish = "Moonlamp", n = 1, where = "in the Upfall"},
+}
+for _, j in G.JOBS do j.pay = math.max(15, math.round(G.FISH[j.fish].value * j.n * 0.16) * 5) end
 return G

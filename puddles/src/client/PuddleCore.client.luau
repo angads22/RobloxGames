@@ -30,6 +30,7 @@ local Rig, Portal, Weather, Wind = get("PuddleRig"), get("PuddlePortal"), get("P
 local Sound, World, Fish = get("PuddleSound"), get("PuddleWorld"), get("PuddleFish")
 local Boat, Puppet, Guide = get("PuddleBoat"), get("PuddlePuppet"), get("PuddleGuide")
 local Other = get("PuddleOther")
+local Jobs = get("PuddleJobs")
 local Town = script.Parent:FindFirstChild("PuddleTown") and get("PuddleTown")
 
 local CFG = {
@@ -236,6 +237,7 @@ Prompts.PromptTriggered:Connect(function(p)
 		for _, i in World.isles do if i.prompt == p then dockAt = i end end
 		UI.refreshBoats(Boat.LIST, Boat.have, coins)
 		UI.openBoats(UI.anyOpen() ~= "Boats")
+	elseif p.Name == "JobPrompt" then Jobs.ask()
 	elseif p.Name == "WayPrompt" then
 		for _, w in Other.ways do if w.prompt == p and state == "street" and not Guide.active and not Boat.riding then Other.splash(w) visit(Other.places[w.to]) break end end
 	elseif p.Name == "RingBell" then
@@ -458,6 +460,7 @@ Save.listen(function(s) -- its numbers always win over what this screen made of 
 		if u.key == s.umbrella and i ~= equipped then equip(i) end
 	end
 	for _, b in Boat.LIST do Boat.have[b.key] = s.boats[b.key] end
+	Jobs.heard(s, not met)
 	if not met then -- just joined: the islands on your map and your last catches
 		met = true
 		for _, i in World.isles do i.seen = i.seen or s.isles[i.key] end

@@ -509,10 +509,39 @@ function O.ways()
 	end
 	return made .. " ways in" .. (#log > 0 and "\n" .. table.concat(log, "\n") or "")
 end
+-- the job board in town: PuddleJobs looks for the prompt on it
+function O.board()
+	local props = top("Town").Props
+	for _, m in props:GetChildren() do if m.Name == "JobBoard" then m:Destroy() end end
+	local near = workspace.World.Town:GetAttribute("Shore")
+	local taken = {}
+	for _, m in props:GetChildren() do if m:GetAttribute("IsWay") then table.insert(taken, m:GetPivot().Position) end end
+	local at = clearSpot("Town", W.random(4242), near, 6, 200, 3, taken)
+	if not at then return "no room for the job board" end
+	local m = Instance.new("Model")
+	m.Name = "JobBoard"
+	m.Parent = props
+	local face = (near - at) * V(1, 0, 1)
+	local cf = CFrame.lookAlong(at - V(0, 0.15, 0), face.Magnitude > 1 and face.Unit or V(0, 0, -1))
+	local WOOD, DARK = rgb(150, 106, 74), rgb(92, 66, 52)
+	for s = -1, 1, 2 do block(m, "Post", V(0.6, 8, 0.6), cf * C(s * 3.2, 4, 0), DARK, "bark") end
+	for k = 0, 3 do block(m, "Plank", V(6.4, 1.05, 0.35), cf * C(0, 3.2 + k * 1.1, 0) * A(0, 0, rad(k % 2 == 0 and 0.6 or -0.6)), shade(WOOD, k % 2 * 0.06 - 0.03), "planks") end
+	for s = -1, 1, 2 do block(m, "Roof", V(8, 0.3, 1.7), cf * C(0, 8.1, s * 0.66) * A(rad(s * 28), 0, 0), rgb(42, 146, 158), "planks") end
+	for k, i in {{-2.1, 5.7, 4, 250, 240, 214}, {-0.3, 5.2, -5, 252, 214, 120}, {1.8, 5.8, 3, 214, 240, 246}, {-1.6, 3.8, -3, 246, 196, 190}, {0.9, 3.7, 6, 250, 240, 214}} do -- notes, each with a pin
+		local n = cf * C(i[1], i[2], -0.22 - k * 0.01) * A(0, 0, rad(i[3]))
+		block(m, "Note", V(1.3, 1.6, 0.06), n, rgb(i[4], i[5], i[6]), "flat", false)
+		for l = 0, 2 do block(m, "Ink", V(0.9 - l * 0.2, 0.09, 0.04), n * C(0, 0.25 - l * 0.32, -0.04), DARK, "flat", false) end
+		shape(m, "Hex", V(0.22, 0.14, 0.22), n * C(0, 0.64, -0.07) * A(PI / 2, 0, 0), rgb(222, 74, 70), "flat", "Pin", false)
+	end
+	local spot = ghost(m, "JobSpot", V(1, 1, 1), cf * C(0, 4.5, -1.4), {})
+	local pr = Instance.new("ProximityPrompt")
+	pr.Name, pr.ActionText, pr.ObjectText, pr.MaxActivationDistance, pr.RequiresLineOfSight, pr.Parent = "JobPrompt", "Take a job", "Job board", 11, false, spot
+	return "job board at " .. tostring(at)
+end
 function O.all()
 	local log = {}
 	S.templates()
-	for _, n in {"sky", "bath", "glow", "ways"} do
+	for _, n in {"sky", "bath", "glow", "ways", "board"} do
 		local ok, r = xpcall(O[n], debug.traceback)
 		table.insert(log, ok and r or n .. " FAILED " .. tostring(r))
 	end
