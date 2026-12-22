@@ -38,7 +38,7 @@ end
 local movers = {}
 for _, f in root:GetChildren() do
 	local p = {key = f.Name, title = f:GetAttribute("Title"), note = f:GetAttribute("Note"), center = f:GetAttribute("Center"), drop = f:GetAttribute("Drop"), bottom = f:GetAttribute("Bottom"),
-		level = f:GetAttribute("Level"), air = f:GetAttribute("Air") == true, wild = f:GetAttribute("Wild") == true, reach = f:GetAttribute("Reach"), look = O.LOOK[f.Name], folder = f, ways = {}, lifts = {}}
+		level = f:GetAttribute("Level"), air = f:GetAttribute("Air") == true, wild = f:GetAttribute("Wild") == true, reach = f:GetAttribute("Reach"), face = f:GetAttribute("Face"), look = O.LOOK[f.Name], folder = f, ways = {}, lifts = {}}
 	p.den = f:GetAttribute("DenMin") and {key = f.Name, min = f:GetAttribute("DenMin"), max = f:GetAttribute("DenMax")} or nil -- where fish live, if there are any
 	movers[p.key] = {}
 	for _, d in f:GetDescendants() do

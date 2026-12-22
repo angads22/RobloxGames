@@ -8,8 +8,8 @@ local sin, cos, min, max, abs, floor, sqrt, noise = math.sin, math.cos, math.min
 local Map = require(RS:WaitForChild("JungleMap"))
 local AT, AWAY, CHUNK = Map.AT, C(0, 8000, 0), 64
 
--- how much: distances in studs from your eyes, thick = the share of the small plants. PuddleGraphics changes these
-P.Q = {full = 120, low = 430, shrub = 170, cover = 85, thick = 1, shade = true, sway = true, dust = true}
+-- how much: distances in studs from your eyes, thick = the share of the small plants, shade = who throws a shadow: 0 nobody, 1 trees and bushes, 2 ferns too. PuddleGraphics changes these
+P.Q = {full = 120, low = 430, shrub = 170, cover = 85, thick = 1, shade = 1, sway = true, dust = true}
 local HURRY, CALM = 0.008, 0.0014 -- seconds of work per frame: when you've just arrived / after that
 
 -- parts of a tree when it's {far away, further off, close}. r = how thick the trunk is, from / to = smallest and biggest
@@ -130,6 +130,7 @@ local function take(name)
 	p.Parent = folder
 	return p
 end
+local function dark(k) return P.Q.shade >= (k.lay and 3 or k.near == "cover" and 2 or 1) end -- a flat patch never has a shadow: you wouldn't see it, but it's a lot of work
 local function set(t, lod)
 	if t.lod == lod then return end
 	if t.parts then
@@ -140,10 +141,11 @@ local function set(t, lod)
 	local names = t.k[lod]
 	if not names then return end
 	t.names, t.parts, t.place = names, {}, {}
+	local shadow = lod > 1 and dark(t.k)
 	for i, n in names do
 		local p, s = take(n), t.s
 		if sizeOf[p] ~= s then p.Size = base[n] * s sizeOf[p] = s end
-		if lod > 1 and p.CastShadow ~= P.Q.shade then p.CastShadow = P.Q.shade end
+		if p.CastShadow ~= shadow then p.CastShadow = shadow end
 		local m = mid[n]
 		t.place[i] = m.Rotation + m.Position * s
 		p.CFrame = t.cf * t.place[i]
@@ -299,7 +301,7 @@ function P.update(dt, now, eye, pos, most)
 		motes.CFrame = C(eye)
 	end
 	if P.Q.sway and now > swayAt then
-		swayAt = now + 1 / 45
+		swayAt = now + 1 / 30 -- every time something moves, its shadow has to be drawn again
 		wind(now)
 	end
 end
@@ -325,7 +327,7 @@ function P.warm() -- fetch models and pictures before you get there, or everythi
 	end)
 end
 function P.again() -- after a change in P.Q. How far and how much follows by itself in the next frames
-	local function shade(t) if t.parts and t.lod > 1 then for _, p in t.parts do p.CastShadow = P.Q.shade end end end
+	local function shade(t) if t.parts and t.lod > 1 then for _, p in t.parts do p.CastShadow = dark(t.k) end end end
 	for _, t in trees do shade(t) end
 	for _, c in near do for _, t in c.small do shade(t) end end
 	if motes then motes.ParticleEmitter.Enabled = P.Q.dust end

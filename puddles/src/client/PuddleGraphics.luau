@@ -1,5 +1,6 @@
 -- The graphics menu: how much your computer or phone should draw. Open it with the little round button next to the map, or G.
--- Auto starts with what this kind of device can usually do and goes one step down whenever it doesn't run smoothly.
+-- Auto starts with what this kind of device can usually do and goes one step down whenever it doesn't run smoothly. It keeps the islands and the jungle
+-- apart, because the jungle is a lot more work.
 -- PuddleJungle, PuddleCore and the waterfalls take their numbers from here. What you chose is saved, once for each kind of device.
 local G = {Q = {puddles = 200}, onChange = nil} -- onChange: PuddleCore sets the light again
 local UIS, Pads, Lighting, RS = game:GetService("UserInputService"), game:GetService("GuiService"), game:GetService("Lighting"), game:GetService("ReplicatedStorage")
@@ -12,25 +13,25 @@ local FAR = {{45, 260, 90}, {80, 330, 140}, {120, 430, 200}, {170, 540, 200}} --
 local PLANTS = {{60, 34, 0.5}, {100, 56, 0.75}, {170, 85, 1}, {215, 115, 1}} -- studs: bushes, ferns and flowers. And the share of them that grows
 local LEVELS = {
 	{name = "Low", note = "For old phones and slow computers", far = 1, plants = 1, shade = false, glow = false, sway = false, dust = false},
-	{name = "Medium", note = "Runs well on most phones", far = 2, plants = 2, shade = true, glow = true, sway = true, dust = true},
+	{name = "Medium", note = "Runs well on most phones", far = 2, plants = 2, shade = true, glow = true, sway = true, dust = false},
 	{name = "High", note = "For most computers", far = 3, plants = 3, shade = true, glow = true, sway = true, dust = true},
 	{name = "Ultra", note = "Everything, as far as you can see. For fast computers", far = 4, plants = 4, shade = true, glow = true, sway = true, dust = true},
 }
 local SMOOTH = 44 -- frames per second. Below this you notice it
 local KIND = UIS.PreferredInput == Enum.PreferredInput.Touch and "phone" or UIS.PreferredInput == Enum.PreferredInput.Gamepad and "pad" or "pc"
 local START = KIND == "phone" and 2 or KIND == "pad" and 3 or 4
-local auto, pick = START, 0 -- pick: 0 = auto, 1 to 4 = one of the levels, 5 = your own mix
+local auto, where, pick = {home = START, wild = START}, "home", 0 -- pick: 0 = auto, 1 to 4 = one of the levels, 5 = your own mix
 local own = {far = 3, plants = 3, shade = true, glow = true, sway = true, dust = true}
-local on = LEVELS[auto] -- what counts right now
+local on = LEVELS[START] -- what counts right now
 local speed, touched = false, false -- speed: frames per second stay on the screen. touched: you've changed something since you joined
 local falls = {} -- spray, mist and foam of the waterfalls -> how much of it there usually is
 
 ---------------------------------------------------------------- making it happen
 local draw
 local function apply()
-	on = pick == 0 and LEVELS[auto] or LEVELS[pick] or own
+	on = pick == 0 and LEVELS[auto[where]] or LEVELS[pick] or own
 	local f, p, Q = FAR[on.far], PLANTS[on.plants], Jungle.Q
-	Q.full, Q.low, Q.shrub, Q.cover, Q.thick, Q.shade, Q.sway, Q.dust = f[1], f[2], p[1], p[2], p[3], on.shade, on.sway, on.dust
+	Q.full, Q.low, Q.shrub, Q.cover, Q.thick, Q.shade, Q.sway, Q.dust = f[1], f[2], p[1], p[2], p[3], on.shade and (on.plants == 4 and 2 or 1) or 0, on.sway, on.dust
 	G.Q.puddles = f[3]
 	for e, rate in falls do e.Rate = on.dust and rate or rate * 0.3 end
 	Jungle.again()
@@ -71,7 +72,7 @@ function G.load(all) -- what you chose last time on this kind of device
 end
 local function choose(n)
 	pick = n
-	if n == 0 then auto = START end -- it tries again from the top
+	if n == 0 then auto.home, auto.wild = START, START end -- it tries again from the top
 	UI.sound("click")
 	apply()
 	keep()
@@ -155,7 +156,7 @@ function draw()
 	for n, b in picks do
 		b.BackgroundColor3, b.TextColor3 = n == pick and UI.GREEN or UI.MIST, n == pick and WHITE or UI.INK
 	end
-	note.Text = pick == 0 and "Picks what runs smoothly here. Right now: " .. LEVELS[auto].name or pick == 5 and "Your own mix" or LEVELS[pick].note
+	note.Text = pick == 0 and "Picks what runs smoothly here. Right now: " .. LEVELS[auto[where]].name or pick == 5 and "Your own mix" or LEVELS[pick].note
 	for _, r in rows do for k = 1, 4 do r[k].paint(k <= on[r.key] and UI.WATER or UI.PALE) end end
 	for k, s in switches do
 		local yes = on[k]
@@ -219,7 +220,13 @@ action.Pressed:Connect(toggle)
 
 ---------------------------------------------------------------- does it run smoothly?
 local frames, since, slow, quiet, away = 0, os.clock(), 0, os.clock() + 20, false
-function G.settle() quiet, slow = os.clock() + 8, 0 end -- you've just arrived somewhere, things are still loading
+function G.settle(spot) -- you've just arrived somewhere, things are still loading. spot: "home" or "wild"
+	quiet, slow = os.clock() + 8, 0
+	if spot and spot ~= where then
+		where = spot
+		if pick == 0 then apply() end
+	end
+end
 UIS.WindowFocusReleased:Connect(function() away = true end)
 UIS.WindowFocused:Connect(function() away = false G.settle() end)
 game:GetService("RunService").RenderStepped:Connect(function()
@@ -230,14 +237,14 @@ game:GetService("RunService").RenderStepped:Connect(function()
 	frames, since, G.fps = 0, now, fps
 	if f.Visible then rate.Text = ("%d frames a second"):format(fps + 0.5) end
 	if speed then counter.Text = ("%d FPS"):format(fps + 0.5) end
-	if pick ~= 0 or auto == 1 or away or now < quiet then slow = 0 return end
+	if pick ~= 0 or auto[where] == 1 or away or now < quiet then slow = 0 return end
 	slow = math.max(0, slow + (fps < SMOOTH and 1 or -1))
 	if slow >= 5 then -- five slow seconds more than good ones
-		auto -= 1
+		auto[where] -= 1
 		G.settle()
 		apply()
 	end
 end)
-function G.now() return on, pick, auto end
+function G.now() return on, pick, auto[where] end
 apply()
 return G

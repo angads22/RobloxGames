@@ -39,7 +39,7 @@ end
 
 ---------------------------------------------------------------- scripts
 _G.WHERE = {JungleMap = {RS, "ModuleScript"}, WorldJungle = {SS, "ModuleScript"}, WorldOther = {SS, "ModuleScript"}, PlayerSaves = {SSS, "ModuleScript"}, studio_jungle = {SS, "ModuleScript"},
-	PuddleJungle = {SP, "ModuleScript"}, PuddleBeasts = {SP, "ModuleScript"}, PuddleGraphics = {SP, "ModuleScript"}, PuddleOther = {SP, "ModuleScript"}, PuddleCore = {SP, "LocalScript"}}
+	PuddleJungle = {SP, "ModuleScript"}, PuddleBeasts = {SP, "ModuleScript"}, PuddleGraphics = {SP, "ModuleScript"}, PuddleOther = {SP, "ModuleScript"}, PuddleWorld = {SP, "ModuleScript"}, PuddleCore = {SP, "LocalScript"}}
 local function check(src)
 	local c = 0
 	for i = 1, #src do c = (c * 31 + src:byte(i)) % 1000003 end
@@ -78,12 +78,29 @@ function _G.Edit(s, pairs) -- small changes {{old, new}, ...}. Every old text ha
 	s.Source = src
 	return check(src)
 end
+function _G.Dump(...) -- the way back: writes scripts into Studio's log, where tools/pull.py picks them up
+	local out = {}
+	for _, name in {...} do
+		local w = _G.WHERE[name]
+		local s = w and w[1]:FindFirstChild(name)
+		if not s then table.insert(out, name .. " NOT: isn't there") continue end
+		local text = buffer.tostring(game:GetService("EncodingService"):Base64Encode(buffer.fromstring(s.Source)))
+		local n, number = math.ceil(#text / 800), check(s.Source) -- the log cuts long lines
+		for i = 1, n do
+			print(`@@DUMP {name} {number} {i} {n} {text:sub(i * 800 - 799, i * 800)} @@END`)
+			if i % 40 == 0 then task.wait() end
+		end
+		table.insert(out, `{name} {number}`)
+	end
+	return table.concat(out, "\n")
+end
 
 ---------------------------------------------------------------- the island without playing. eye and look count from its middle
 function _G.Props() -- builds everything that stands on the ground again
 	local t = os.clock()
 	local J = clone(SS.WorldJungle)
 	local ok, a, b = xpcall(function() return J.props() end, function(e) return tostring(e) .. "\n" .. debug.traceback() end)
+	if not ok then return a end
 	local s = {}
 	for _, f in workspace.Worlds.Jungle:GetChildren() do table.insert(s, f.Name .. " " .. #f:GetDescendants()) end
 	return `props {ok} {a} {b}, {math.round((os.clock() - t) * 10) / 10} s\n{table.concat(s, ", ")}`
@@ -100,6 +117,9 @@ function _G.Grow(eye, look, fresh, q) -- lets the forest grow around you, in wor
 		if workspace:FindFirstChild("JungleTest") then workspace.JungleTest:Destroy() end
 		local f = Instance.new("Folder")
 		f.Name, f.Parent = "JungleTest", workspace
+		local old = RS.JungleMap -- a script that has been required once stays in memory as it was
+		local new = old:Clone()
+		old.Parent, new.Parent = nil, RS
 		_G.Jungle = clone(SP.PuddleJungle)
 		for k, v in q or {full = 170, shrub = 200, cover = 110, low = 520} do _G.Jungle.Q[k] = v end
 		_G.Jungle.start(at, f)

@@ -191,6 +191,10 @@ function M.forest(x, z, near, path)
 		local mid = 52 + (z - 236) * 0.242
 		k *= smooth(26, 54, abs(x - mid))
 	end
+	if z < 296 and z > -168 then -- and from where you arrive, too
+		local t = (306 - z) / 477
+		k *= smooth(9 + 26 * t, 20 + 44 * t, abs(x - 116 + 162 * t))
+	end
 	return k
 end
 return M

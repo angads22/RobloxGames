@@ -55,7 +55,7 @@ local HOME = World.Home
 local state, here = "street", nil -- "street" = the islands, "below" = the puddle world under the island `here`, "other" = one of the worlds in PuddleOther
 local place = nil -- which other world you're in
 local inSea, under, dryFor = false, false, 0 -- swimming in open water there / head under water
-local lastDry, leftBoat, landedFor = Vector3.new(-34, 6, 36), -99, 0 -- where you come back to
+local lastDry, leftAt, leftBoat, landedFor = Vector3.new(-34, 6, 36), nil, -99, 0 -- where you come back to / where you went into the other worlds
 local rain, dry = CFG.STORM, 0
 local hooked, tired, grip, energy = nil, false, 100, 0
 local pulling, bumpAt, enterAt, rollFrom, hookAfter, reelAt = false, 0, 0, 0, 0, 0
@@ -325,18 +325,20 @@ local function legs() -- how you walk and jump here
 end
 local function go(newState, pos, pud, to) -- to: the other world, if that's where you're going
 	unhook()
+	local turn = to and to.face or not to and place and place.wild and leftAt and (pos - leftAt) * V(1, 0, 1) -- which way to look: at the camp, or away from the gate
 	state, place, enterAt, rollFrom = newState, to, os.clock(), math.pi
 	Other.show(to) -- before you get there
 	here = pud and pud.isle or nil
 	inSea, under, landedFor = false, false, 0
 	breath, grip = lungs(), 100
 	UI.closeAll()
-	Graphics.settle()
+	Graphics.settle(to and to.wild and "wild" or "home")
 	local isBelow = newState == "below"
 	local dives = isBelow or to and to.deep
 	local walk = legs()
 	hum.WalkSpeed, act.fly = dives and CFG.SWIM or walk, nil
-	hrp.CFrame = CFrame.new(pos) * hrp.CFrame.Rotation
+	turn = turn and turn.Magnitude > 0.5 and turn or nil
+	hrp.CFrame = turn and CFrame.lookAlong(pos, turn) or CFrame.new(pos) * hrp.CFrame.Rotation
 	hrp.AssemblyLinearVelocity = to and not dives and V(0, -30, 0) or Vector3.zero
 	plungeUntil = dives and os.clock() + PLUNGE or 0
 	if dives then mover.VectorVelocity, mover.Enabled = V(0, -40, 0), true end
@@ -355,6 +357,7 @@ local function go(newState, pos, pud, to) -- to: the other world, if that's wher
 	Sound.play("bubbles")
 	UI.flash()
 	local cam = workspace.CurrentCamera
+	if turn then cam.CFrame = CFrame.lookAlong(cam.CFrame.Position, turn.Unit - V(0, 0.16, 0)) end
 	cam.FieldOfView = 100
 	TweenService:Create(cam, TweenInfo.new(0.7, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {FieldOfView = 70}):Play()
 end
@@ -404,7 +407,7 @@ end
 local function flat(a, b) return ((a - b) * V(1, 0, 1)).Magnitude end
 
 ---------------------------------------------------------------- the other worlds: in and out
-local seenWorlds, leftAt = {}, nil
+local seenWorlds = {}
 function visit(to)
 	if not to then return end
 	leftAt = leftAt or hrp.Position
@@ -629,6 +632,7 @@ function begin()
 	curtain = false
 	Guide.ready()
 	UI.loading(false)
+	Graphics.settle()
 	local s = Save.state
 	if s and s.done.tutorial then -- you've been here before
 		Guide.again(api)

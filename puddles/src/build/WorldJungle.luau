@@ -287,17 +287,17 @@ local function fall(f, o)
 		sheet(0, w * 0.6, o.far, 1.05, max(10, drop * 0.3), 0.3, 0.28)
 		sheet(w * 0.52, w * 0.16, o.far * 0.7, 0.85, max(12, drop * 0.4), 0.5, 0.1)
 	end
-	local big = min(1, 0.35 + drop / 90)
+	local big = o.small and 0.2 or min(1, 0.35 + drop / 90)
 	local land = C(AT + V(o.x, o.foot + 0.5, o.z) + out * o.far * 0.8) * A(0, math.atan2(-out.X, -out.Z), 0)
 	local p = ghost(f, "Splash", V(w * 0.95, 0.6, 4), land)
 	emitter(p, {Name = "Spray", Texture = PIC.spray, Rate = w * 1.6 * big, Lifetime = range(0.5, 1.1), Speed = range(9 * big, 22 * big), SpreadAngle = Vector2.new(38, 38), Acceleration = V(0, -34, 0), Rotation = range(0, 360), RotSpeed = range(-60, 60),
 		Size = seq({key(0, 1.4 * big), key(1, 6 * big)}), Transparency = seq({key(0, 0.45), key(0.5, 0.7), key(1, 1)}), LightInfluence = 1, LightEmission = 0.1})
-	emitter(p, {Name = "Mist", Texture = PIC.mist, FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4, FlipbookMode = Enum.ParticleFlipbookMode.Loop, FlipbookFramerate = range(5, 8), FlipbookStartRandom = true, Rate = max(2, w * 0.5 * big), Lifetime = range(4, 7),
-		Speed = range(1.5, 6 * big), SpreadAngle = Vector2.new(50, 50), Acceleration = V(out.X * 0.7, 0.35, out.Z * 0.7), Drag = 0.4, Rotation = range(0, 360), RotSpeed = range(-9, 9),
+	emitter(p, {Name = "Mist", Texture = PIC.mist, FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4, FlipbookMode = Enum.ParticleFlipbookMode.Loop, FlipbookFramerate = range(5, 8), FlipbookStartRandom = true, Rate = max(1, w * 0.5 * big), Lifetime = range(4, 7),
+		Speed = range(min(1.5, 5 * big), 6 * big), SpreadAngle = Vector2.new(50, 50), Acceleration = V(out.X * 0.7, 0.35, out.Z * 0.7), Drag = 0.4, Rotation = range(0, 360), RotSpeed = range(-9, 9),
 		Size = seq({key(0, 7 * big), key(1, 30 * big)}), Transparency = seq({key(0, 1), key(0.15, 0.74), key(0.6, 0.86), key(1, 1)}), LightInfluence = 1, LightEmission = 0.05})
 	local q = ghost(f, "Foam", V(w * 1.05, 0.1, 9), land * C(0, -0.32, -2.5))
-	emitter(q, {Name = "Foam", Texture = PIC.foam, Orientation = Enum.ParticleOrientation.VelocityPerpendicular, Rate = max(3, w * 0.55), Lifetime = range(2.5, 4.5), Speed = range(0.02, 0.05), SpreadAngle = Vector2.zero, Rotation = range(0, 360), RotSpeed = range(-14, 14),
-		Size = seq({key(0, 3), key(1, 11)}), Transparency = seq({key(0, 1), key(0.12, 0.3), key(0.6, 0.6), key(1, 1)}), LightInfluence = 1, Color = ColorSequence.new(rgb(246, 250, 250)), ZOffset = 0.2})
+	emitter(q, {Name = "Foam", Texture = PIC.foam, Orientation = Enum.ParticleOrientation.VelocityPerpendicular, Rate = o.small and 3 or max(3, w * 0.55), Lifetime = range(2.5, 4.5), Speed = range(0.02, 0.05), SpreadAngle = Vector2.zero, Rotation = range(0, 360), RotSpeed = range(-14, 14),
+		Size = seq({key(0, o.small and 1.5 or 3), key(1, o.small and 5 or 11)}), Transparency = seq({key(0, 1), key(0.12, 0.3), key(0.6, 0.6), key(1, 1)}), LightInfluence = 1, Color = ColorSequence.new(rgb(246, 250, 250)), ZOffset = 0.2})
 	return hub
 end
 
@@ -345,7 +345,7 @@ local function rocks(f, rng)
 				elseif up.Y > 0.45 then
 					cf = C(AT + V(x, y - kit()[name].Size.Y * s * sink * 0.5 + 0.6 * s, z)) * A(rng:NextNumber(-0.16, 0.16), rng:NextNumber() * 6.28, rng:NextNumber(-0.16, 0.16))
 				end
-				if cf then
+				if cf and path > r + 2.5 then -- a big one next to a path would lie on it
 					model(f, name, cf, s)
 					n += 1
 				end
@@ -409,7 +409,7 @@ local function camp(f)
 		hard(f, q * C(0, 1, 0), V(8.8, 2.2, 2.4))
 	end
 	-- tents, all open towards the fire
-	for _, t in {{4, 31}, {54, 29}, {106, 29}, {164, 28}} do
+	for _, t in {{9, 36}, {55, 36}, {107, 36}, {164, 28}} do -- paths leave at -61, 30, 79 and 135
 		local x, z = by(t[1], t[2])
 		local q = at(x, z, face(x, z, fx, fz))
 		thing(f, "tent", q)
@@ -418,7 +418,7 @@ local function camp(f)
 		table.insert(taken, {x, z, 9})
 	end
 	-- the kitchen: a sheet over a table
-	local x, z = by(-31, 28)
+	local x, z = by(-26, 31)
 	cf = at(x, z, face(x, z, fx, fz))
 	thing(f, "tarp", cf)
 	for _, k in {{-10.4, -7}, {10.4, -7}, {-10.4, 7}, {10.4, 7}} do hard(f, cf * C(k[1], 4, k[2]), V(0.7, 8, 0.7)) end
@@ -434,13 +434,13 @@ local function camp(f)
 	end
 	crate(cf * C(-7.4, 0, -4.4) * A(0, 0.2, 0), 1) crate(cf * C(-7.2, 3.4, -4.5) * A(0, 0.7, 0), 0.8) crate(cf * C(-3.2, 0, -5) * A(0, -0.15, 0), 1)
 	barrel(cf * C(7.6, 0, -4.6), 1) barrel(cf * C(8.2, 0, -1.2), 0.9) barrel(cf * C(4.6, 0, -5.2), 0.95)
-	x, z = by(24, 34) crate(at(x, z, 0.5), 1)
-	x, z = by(80, 34) barrel(at(x, z), 1)
-	x, z = by(134, 27) crate(at(x, z, 1.2), 0.9)
-	for _, l in {{18, 20}, {-68, 22}, {90, 21}, {146, 22}} do x, z = by(l[1], l[2]) lamp(x, z, -face(fx, fz, x, z) + PI / 2) end
+	x, z = by(-8, 44) crate(at(x, z, 0.5), 1)
+	x, z = by(90, 38) barrel(at(x, z), 1)
+	x, z = by(146, 37) crate(at(x, z, 1.2), 0.9)
+	for _, l in {{18, 20}, {-76, 22}, {98, 21}, {146, 22}} do x, z = by(l[1], l[2]) lamp(x, z, -face(fx, fz, x, z) + PI / 2) end
 	-- signs where the paths begin
-	x, z = by(-66, 34)
-	for _, s in {{x, z, face(x, z, fx, fz) + 0.3, {"Waterfalls", "Lake", "Lookout"}}, {103, 276, face(103, 276, 118, 318), {"Elephants", "Base camp", "Lookout"}}, {115, 314, face(115, 314, 96, 296), {nil, "Home"}}} do
+	x, z = by(-68, 34)
+	for _, s in {{x, z, face(x, z, fx, fz) + 0.3, {"Waterfalls", "Lake", "Lookout"}}, {113.5, 283, face(113.5, 283, 110, 300), {"Elephants", "Base camp", "Lookout"}}, {115, 314, face(115, 314, 96, 296), {nil, "Home"}}} do
 		sign(f, at(s[1], s[2], s[3]), s[4])
 		table.insert(taken, {s[1], s[2], 3})
 	end
@@ -458,7 +458,7 @@ local function camp(f)
 	thing(f, "canoe", deck * C(6.4, -2.9, -15) * A(0, 0.05, 0))
 	hard(f, deck * C(6.4, -1.9, -15), V(3.4, 1.6, 15))
 	lamp(lx - dir.X * 6 - dir.Z * 5, lz - dir.Z * 6 + dir.X * 5, math.atan2(-dir.X, -dir.Z))
-	cf = at(lx - dir.X * 7 + dir.Z * 17, lz - dir.Z * 7 - dir.X * 17, 0.9, 0.15) * A(0, 0, 0.12)
+	cf = at(lx - dir.X * 7 + dir.Z * 14, lz - dir.Z * 7 - dir.X * 14, -0.6, 0.15) * A(0, 0, 0.12)
 	thing(f, "canoe", cf) hard(f, cf * C(0, 1.1, 0), V(3.4, 2, 15.6))
 	table.insert(taken, {lx, lz, 14})
 	return deck
@@ -508,7 +508,7 @@ function J.gate(f, cf, to)
 	for _, v in {{-5.6, 13.2, 3.2, 0.9}, {5.4, 13.4, 3.4, 0.8}, {-9.6, 11.4, 2.8, 0.6}} do model(g, "vines", cf * C(v[1], v[2], v[3]), v[4]) end
 	for _, v in {{"fern_a", -8.4, 0, 8, 1}, {"fern_b", 8.8, 0, 7.4, 0.8}, {"rhodo", -13.6, 0, 7.6, 1.1}, {"split", 12.4, 0, 6.6, 1.1}, {"fern_a", -3, 15.6, 1, 0.9}, {"cover_a", 0, 15.2, -2, 0.9}} do model(g, v[1], cf * C(v[2], v[3], v[4]) * A(0, v[2], 0), v[5]) end
 	local out, p = cf:VectorToWorldSpace(Vector3.zAxis), (cf * C(0, 0, 1.4)).Position - AT
-	fall(g, {x = p.X, z = p.Z, dx = out.X, dz = out.Z, top = p.Y + 13, foot = p.Y, wide = 11, far = 1.6})
+	fall(g, {x = p.X, z = p.Z, dx = out.X, dz = out.Z, top = p.Y + 13, foot = p.Y, wide = 11, far = 1.6, small = true})
 	ghost(g, "Way", V(11, 13, 4), cf * C(0, 6, 1.2), {To = to, Kind = "fall", R = 8})
 	hard(g, cf * C(0, 7, -5), V(16, 14, 1), false)
 	return g
@@ -538,10 +538,11 @@ function J.props()
 	world = Instance.new("Folder")
 	world.Name = "Jungle"
 	local T = workspace.Terrain
-	-- the cave behind the big fall
+	-- the cave behind the big fall. The mountain is only a shell: under the high lake there has to be rock first, or you'd look into nothing
+	T:FillBlock(C(AT + V(-46, 52, -218)), V(100, 76, 60), Enum.Material.Rock)
 	for i = 0, 9 do T:FillBall(AT + V(-46 + sin(i * 0.5) * 3, 37 - i * 0.2, -171 - i * 2.9), 8.6 - i * 0.12, Enum.Material.Air) end
 	T:FillBlock(C(AT + V(-46, 22, -187)), V(28, 12, 32), Enum.Material.Rock)
-	J.repaint({-64, -26, 16, 60, -206, -170}, ROCK)
+	J.repaint({-68, -24, 16, 60, -216, -170}, ROCK)
 	task.wait(0.2)
 	local f = folder("Falls", world)
 	for _, o in Map.FALLS do fall(f, o) end
@@ -582,8 +583,8 @@ function J.props()
 			q.Size, q.CFrame, q.Parent = V(E[i + 1] - E[i], 1, E[k + 1] - E[k]), C(AT + V((E[i] + E[i + 1]) / 2, -0.75, (E[k] + E[k + 1]) / 2)), sea
 		end
 	end end
-	local drop = gate * C(0, 6, 13)
-	for k, v in {Title = "The Jungle", Note = "Follow the path to the camp. The water you came through takes you home", Center = AT, Drop = drop.Position, Bottom = AT.Y - 60, Level = AT.Y, Reach = 900, Wild = true} do world:SetAttribute(k, v) end
+	local drop = gate * C(0, 6, 22) -- far enough for the camera to stand in front of the gate, too
+	for k, v in {Title = "The Jungle", Note = "Follow the path to the camp. The water you came through takes you home", Center = AT, Drop = drop.Position, Face = V(-0.5, 0, -0.87), Bottom = AT.Y - 60, Level = AT.Y, Reach = 900, Wild = true} do world:SetAttribute(k, v) end
 	world.Parent = all
 	return n, #world:GetDescendants()
 end
