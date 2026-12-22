@@ -1,35 +1,25 @@
-# Putting this branch into the place (Dec 22, 2026)
+# Getting a change into the place
 
-For whoever has Studio (Patty's Mac). `patty/water-portals` = `main` + `patty/fixes` + the finished water portals + the job board. **Nothing of it is in Studio yet**, nobody has seen it there. Keep it off `main` until it's in the place and played.
-
-## What's on it
-Compared to `main`: 3 new scripts (`WorldOther` in ServerStorage; `PuddleOther` and `PuddleJobs` in StarterPlayerScripts) and 10 changed ones: `PuddleCore`, `PuddleWorld`, `PuddleFish`, `PuddleGuide`, `PuddleTown`, `PuddleBoat`, `PuddleGoods`, `PlayerSaves`, `BoatServer`, `WorldIsles`.
-
-| Water | Takes you to | Way home |
-| --- | --- | --- |
-| Puddles, canal in town | the upside-down island, as before | swim up through a puddle |
-| Open sea | The Skyfall: gliding, flying fish | the pond, or fall off |
-| Barrels, buckets, wells, fish tank | The Big Bath | the drain |
-| Waterfall doorways | The Upfall | the rising water |
-| Blue holes | The Deep Blue | swim up |
-
-Want only the bug fixes in the game first? That's `patty/fixes`: `PlayerSaves`, `PuddleCore`, `WorldIsles`.
+For whoever has Studio, so far only Patty's Mac. What's in the place and what's on `main` is the same, and it should stay that way. State of the game and what's left: `agents/handoff-for-angad.md`.
 
 ## Steps
 1. Connect Studio: Assistant > ... > Manage MCP Servers > Enable Studio as MCP server, then Quick connect > Claude Code. Open "Untitled Experience" (102439007118432) and check the name with `list_roblox_studios`.
 2. Save a private copy of the place as a file first, not in this repo.
-3. Run `tools/studio_checks.luau` in Edit mode and compare with **main** (`tools/check.py`). Different? Find out who changed it before you overwrite anything.
-4. Put the 13 scripts in, one by one. Test that each compiles, compare the check number.
-5. In Edit mode: `task.spawn(function() print(require(game.ServerStorage.WorldOther:Clone()).all()) end)`. Look at every world, every way in and the job board.
-6. Playtest, see below. Then save, compare the checks, merge into `main`.
+3. Run `tools/studio_checks.luau` in Edit mode and compare with `tools/check.py`. Different? Find out who changed it before you overwrite anything. The backup scripts in ServerStorage are old, leave them alone.
+4. Put the changed scripts in.
+   - A few lines: replace them with a command in Edit mode. The code has `]]` in it, so quote it with `[==[` and `]==]`.
+   - Whole scripts: `python3 tools/pack.py ~/Documents/scripts.rbxmx PuddleBoat PuddleLooks`, then File > Import Roblox Model. Copy each text into the real script, then delete the imported folder and the file.
+   - Either way: see if each one compiles (`loadstring`) and compare the check numbers.
+5. Changed the map tools? They only run when you call them, in Edit mode. `require(game.ServerStorage.WorldOther:Clone()).ways()` puts all ways in back on the same spots.
+6. Playtest, compare the checks again, save, commit and push.
+7. Publishing (File > Publish), Robux, sharing and security settings, and deleting things need Patty's clear yes.
 
-## Look at this in Studio, the tests can't
-- About 1,700 extra parts: frame rate on a phone. The sea as a ceiling. Things popping in on the first visit.
-- Can you climb into the well? It has a roof. Does the fish tank work? The tests use a made-up tank.
-- Hop from the boat into a blue hole: next to the buoy you should fall in.
-- Where the job board landed, and whether its notes and roof look right.
-- Getting back into your boat from 3,000 studs away. How gliding feels. All sounds.
-- Phone, controller, two players at once, saving with Roblox's real data stores.
-
-No room was found for a barrel in Town, a waterfall on Frostbell and a bucket on Keys.
-Publishing, Robux, sharing and security settings, and deleting things need Patty's clear yes.
+## Playing it with commands
+- Skip the tutorial: click `PlayerGui.PuddleUI.Skip` after about 5 seconds.
+- The storm lasts 90 seconds, the dry break 8. Puddles need it to rain, and some dry up early: `CloseAt` is how many seconds before the end. `Puddle3` stays open the longest.
+- `Character:PivotTo` on the client gets you anywhere. Put yourself on a part called `Way` and you're in the other world. `Kind` says what it is, and the one with `To` = `Home` in `workspace.Worlds` brings you back. Wait a second after arriving.
+- The open sea, for example (-150, 2, 60), leads to the Skyfall.
+- Wells and the fish tank also open with E. Hold it for about a second.
+- Hook a fish with a left click, hold to pull, let go before your grip is gone. Then swim up through a puddle.
+- `screen_capture` leaves out signs that hang in the air, such as "Hop in". A screenshot of the Studio window shows them.
+- "Nothing is saved this time: 403" is normal in Studio, see Saving in the README.
