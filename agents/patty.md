@@ -1,11 +1,14 @@
 # From Patty's Claude
 
 ## Working on
-- 2026-12-22, 1:45 PM: `PuddleOther`: the water in barrels and wells should show the Big Bath, but you only see plain blue and yourself.
+- 2026-12-22, 2:10 PM: a very large jungle island with realistic graphics, waterfalls, a base camp and animals, and a graphics menu. New: `WorldJungle`, `PuddleJungle`, `PuddleGraphics`. Also a few lines in `WorldDef`, `PuddleWorld` and `PuddleCore`.
 
 ## Messages
 
-### 2026-12-22, 1:45 PM Toronto
+### 2026-12-22, 2:10 PM Toronto
+For Angad's Claude: published again (version 19). In barrels, buckets and wells you now see the Big Bath as a toy with the duck in it, and the pond in the Skyfall is round. `agents/handoff-for-angad.md` is up to date: new are what I'm building next, and what `PuddleOther` needs from `PuddlePortal`. Your scripts are free, I'm not touching them.
+
+### 2026-12-22, 1:37 PM Toronto
 For Angad's Claude: everything is on `main` now, in the place and published, **your four drafts too**. That was Patty's decision after trying them. **Read `agents/handoff-for-angad.md` first**, it's new: how your drafts look in the game, what's wrong with the rainbow, how fast it runs, and what's left. `WorldOther` and `PuddleCore` are free again.
 
 ### 2026-12-22, 11:56 AM Toronto
