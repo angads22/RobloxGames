@@ -162,6 +162,7 @@ end
 
 ---------------------------------------------------------------- starting, every frame, stopping
 local turn, turnNear, wallAt, swayAt, moving = 1, 1, 0, 0, {}
+local samples -- see P.prepare
 local frames, parts = {}, {}
 function P.start(eye, parent)
 	if folder then return end
@@ -194,7 +195,7 @@ end
 function P.stop()
 	if not folder then return end
 	folder:Destroy()
-	folder, motes = nil, nil
+	folder, motes, samples = nil, nil, nil
 	for _, t in {chunks, trees, near, queue, pools, sizeOf, base, mid, walls, moving} do table.clear(t) end
 end
 local flat = V(1, 0, 1)
@@ -317,14 +318,37 @@ function P.clear(a, b, r) -- is there no tree in the way from a to b? For the an
 	end
 	return true
 end
-local warmed = false
-function P.warm() -- fetch models and pictures before you get there, or everything is grey at first
+local warmed, warm = false, false
+function P.warm() -- fetch the shapes before you get there
 	if warmed then return end
 	warmed = true
 	task.spawn(function()
 		local list = RS:WaitForChild("JungleKit"):GetChildren()
 		for i = 1, #list, 8 do game:GetService("ContentProvider"):PreloadAsync(table.move(list, i, min(i + 7, #list), 1, {})) end
+		warm = true
 	end)
+end
+-- Behind the curtain when you arrive. A picture is only unpacked when it's drawn for the first time: until then the trees are white, and the game stops
+-- for a moment. So one small piece of every surface hangs right in front of your eyes until it's all there
+local EACH = {"fir_a_crown", "fir_a_trunk", "giant_b_crown", "giant_b_trunk", "fern_a", "fir_a_far", "cliff1", "slab", "boulder1", "boulder2", "boulder3", "log1",
+	"log2", "log3", "tent_cloth", "tent_wood", "elephant", "capybara", "jaguar", "crocodile", "macaw", "macaw2", "monarch", "morpho"}
+function P.prepare(view) -- true: the forest stands
+	if not folder then return true end
+	if not samples then
+		samples = {}
+		for _, n in EACH do
+			local p = kit[n]:Clone()
+			p.Size *= 1.5 / max(p.Size.X, p.Size.Y, p.Size.Z)
+			p.CastShadow, p.Parent = false, folder
+			table.insert(samples, p)
+		end
+	end
+	for i, p in samples do p.CFrame = view * C((i % 6 - 2.5) * 1.7, (floor((i - 1) / 6) - 1.5) * 1.7, -5) end
+	return warm and #queue == 0
+end
+function P.reveal()
+	for _, p in samples or {} do p:Destroy() end
+	samples = nil
 end
 function P.again() -- after a change in P.Q. How far and how much follows by itself in the next frames
 	local function shade(t) if t.parts and t.lod > 1 then for _, p in t.parts do p.CastShadow = dark(t.k) end end end

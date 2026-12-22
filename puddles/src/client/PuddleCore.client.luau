@@ -323,6 +323,12 @@ local function legs() -- how you walk and jump here
 	hum.JumpHeight = up and CFG.JUMP or 7.2
 	return up and CFG.FLOAT or place and place.wild and CFG.HIKE or CFG.WALK
 end
+local function jolt(turn) -- when you come out on the other side. turn: which way to look
+	local cam = workspace.CurrentCamera
+	if turn then cam.CFrame = CFrame.lookAlong(cam.CFrame.Position, turn.Unit - V(0, 0.16, 0)) end
+	cam.FieldOfView = 100
+	TweenService:Create(cam, TweenInfo.new(0.7, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {FieldOfView = 70}):Play()
+end
 local function go(newState, pos, pud, to) -- to: the other world, if that's where you're going
 	unhook()
 	local turn = to and to.face or not to and place and place.wild and leftAt and (pos - leftAt) * V(1, 0, 1) -- which way to look: at the camp, or away from the gate
@@ -356,10 +362,7 @@ local function go(newState, pos, pud, to) -- to: the other world, if that's wher
 	Sound.play("dive", {pitch = (isBelow or to) and 0.95 or 1.12})
 	Sound.play("bubbles")
 	UI.flash()
-	local cam = workspace.CurrentCamera
-	if turn then cam.CFrame = CFrame.lookAlong(cam.CFrame.Position, turn.Unit - V(0, 0.16, 0)) end
-	cam.FieldOfView = 100
-	TweenService:Create(cam, TweenInfo.new(0.7, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {FieldOfView = 70}):Play()
+	jolt(turn)
 end
 local blockers = OverlapParams.new()
 blockers.FilterType, blockers.RespectCanCollide, blockers.FilterDescendantsInstances = Enum.RaycastFilterType.Include, true, {street, workspace.World}
@@ -408,22 +411,46 @@ local function flat(a, b) return ((a - b) * V(1, 0, 1)).Magnitude end
 
 ---------------------------------------------------------------- the other worlds: in and out
 local seenWorlds = {}
+local function curtained(to, hello) -- a forest needs a moment. Until it stands you look at the same curtain as at the start
+	local body, from, rough = hrp, os.clock(), os.clock()
+	UI.loading(true)
+	UI.gui.Curtain.Frame.Word.Text = "Growing the forest..."
+	hum.WalkSpeed, hum.JumpHeight, Other.behind = 0.1, 0, true
+	task.spawn(function()
+		local here = true
+		repeat
+			local dt = task.wait()
+			here = hrp == body and place == to
+			if dt > 0.09 or here and not Other.prepare(workspace.CurrentCamera.CFrame) then rough = os.clock() end
+		until not here or os.clock() - from > 12 or os.clock() - rough > 0.5
+		Other.behind = false
+		Other.reveal()
+		UI.loading(false)
+		if not here then return end
+		hum.WalkSpeed, enterAt = legs(), os.clock()
+		Graphics.settle()
+		hrp.CFrame = CFrame.lookAlong(hrp.Position, to.face)
+		jolt(to.face)
+		hello()
+	end)
+end
 function visit(to)
 	if not to then return end
 	leftAt = leftAt or hrp.Position
 	go("other", to.drop, nil, to)
 	local first = not seenWorlds[to.key]
 	seenWorlds[to.key] = true
-	UI.arrive(to.title, first and "New world!  +" .. Goods.WORLD .. " coins" or nil)
 	if first then
 		coins += Goods.WORLD
 		Save.tell("world", to.key)
 		showBag()
-		Sound.tune({0, 5, 9, 12, 17, 21}, 0.1)
-		Sound.play("sparkle")
-	else
-		Sound.tune({0, 7, 12}, 0.12, 0.6)
 	end
+	local function hello()
+		UI.arrive(to.title, first and "New world!  +" .. Goods.WORLD .. " coins" or nil)
+		Sound.tune(first and {0, 5, 9, 12, 17, 21} or {0, 7, 12}, first and 0.1 or 0.12, not first and 0.6 or nil)
+		if first then Sound.play("sparkle") end
+	end
+	if to.wild then curtained(to, hello) else hello() end
 end
 local function comeHome(why) -- with your catch, if you were bringing one
 	local c = hooked and tired and not why and hooked or nil
@@ -1091,6 +1118,8 @@ player.CharacterAdded:Connect(setup)
 if player.Character then setup(player.Character) end
 RunService.PreSimulation:Connect(step)
 RunService:BindToRenderStep("PuddleWindows", Enum.RenderPriority.Camera.Value + 2, function(dt) drawPuddles(math.min(dt, 0.05)) end)
+local soil = RaycastParams.new()
+soil.FilterType, soil.FilterDescendantsInstances, soil.IgnoreWater = Enum.RaycastFilterType.Include, {workspace.Terrain}, true
 RunService:BindToRenderStep("PuddleRoll", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local a = math.clamp((os.clock() - enterAt) / 0.7, 0, 1)
 	if a < 1 and rollFrom > 1 and state == "street" and hrp then -- you came up looking at the sky, so ease the view back down
@@ -1105,5 +1134,11 @@ RunService:BindToRenderStep("PuddleRoll", Enum.RenderPriority.Camera.Value + 1, 
 	end
 	if a < 1 and rollFrom ~= 0 then
 		workspace.CurrentCamera.CFrame *= CFrame.Angles(0, 0, rollFrom * (1 - a) ^ 3)
+	end
+	if place and place.wild then -- on a steep slope the camera would sit in the ground and look through it
+		local cam = workspace.CurrentCamera
+		local at = cam.CFrame.Position
+		local hit = workspace:Raycast(at + V(0, 5, 0), V(0, -6.2, 0), soil)
+		if hit then cam.CFrame += V(0, hit.Position.Y + 1.2 - at.Y, 0) end
 	end
 end)

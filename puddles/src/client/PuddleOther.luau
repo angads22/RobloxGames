@@ -156,7 +156,7 @@ function O.update(dt, now, place, eye, char, extra)
 	O.show(place)
 	if place and place.wild then
 		local pos = char and char.PrimaryPart and char.PrimaryPart.Position or eye
-		Jungle.update(dt, now, eye, pos)
+		Jungle.update(dt, now, eye, pos, O.behind and 0.025 or nil)
 		Beasts.update(dt, now, eye, pos)
 	end
 	if place and movers[place.key] then
@@ -182,7 +182,7 @@ function O.update(dt, now, place, eye, char, extra)
 		for _, c in curtains do if (c.at - eye).Magnitude < 160 then c.p.CFrame = c.cf * CFrame.new(math.sin(now * 3 + c.own) * 0.07, 0, math.sin(now * 2.3 + c.own * 2) * 0.14) end end
 	end
 	for _, w in place and place.ways or O.ways do
-		if w.to == "Jungle" and tick % 30 == 0 and (w.at - eye).Magnitude < 150 then Jungle.warm() end
+		if w.to == "Jungle" and tick % 30 == 0 and (w.at - eye).Magnitude < 45 then Jungle.warm() end -- not for everybody: it's a lot to fetch
 		if w.disc then
 			local d = (w.at - eye).Magnitude
 			if d < 46 and not windows[w] then
@@ -208,6 +208,8 @@ function O.update(dt, now, place, eye, char, extra)
 	end
 	for w, p in windows do if ((w.at - eye) * flat).Magnitude > 300 then p:destroy() windows[w] = nil end end
 end
+-- while the curtain is up in front of the jungle: prepare says when everything stands. behind = nobody sees it, so it may take longer per frame
+O.behind, O.prepare, O.reveal = false, Jungle.prepare, Jungle.reveal
 function O.dressed(char, extra) for _, p in windows do p:setMe(char, extra) end end -- your reflection has new clothes
 function O.splash(w) if windows[w] then windows[w]:burst() end end
 return O
