@@ -1,0 +1,203 @@
+-- Remembers every player's coins, umbrellas, boats, catches and islands. The real numbers live here: a screen can only ask, and say what happened.
+-- Saving works as soon as the game is on Roblox. To try it in Studio too: File > Experience Settings > Security > Enable Studio Access to API Services.
+-- Prices and rewards are in ReplicatedStorage.PuddleGoods.
+local FRESH = false -- true: in Studio you start as a brand-new player every time, and nothing is kept
+local EVERY = 120 -- seconds between saves. It also saves when someone leaves
+local Players, RS = game:GetService("Players"), game:GetService("ReplicatedStorage")
+local Goods = require(RS:WaitForChild("PuddleGoods"))
+local boats, studio = RS:WaitForChild("Boats"), game:GetService("RunService"):IsStudio()
+local ME = game:GetService("HttpService"):GenerateGUID(false) -- this server's name. It goes on every save it has open, so two servers never write the same one
+local Saves, live, leaving = {}, {}, 0
+
+local store, why = nil, "FRESH is on"
+if not (studio and FRESH) then
+	local ok, r = pcall(function() return game:GetService("DataStoreService"):GetDataStore("PlayerSaves", studio and "studio" or "global") end) -- playtests have their own saves
+	if ok then store = r else why = tostring(r) end
+end
+if not store then warn("Nothing is saved this time: " .. why) end
+
+---------------------------------------------------------------- opening, writing and closing a save
+local function tidy(d) -- a brand-new player, or an older save with whatever is missing filled in
+	d = type(d) == "table" and d or {}
+	d.coins = type(d.coins) == "number" and math.max(0, math.floor(d.coins)) or 0
+	for _, k in {"umbrellas", "boats", "isles", "done", "bag"} do if type(d[k]) ~= "table" then d[k] = {} end end
+	local first = Goods.UMBRELLAS[1].key
+	d.umbrellas[first] = true
+	if not d.umbrellas[d.umbrella or ""] then d.umbrella = first end
+	return d
+end
+local function nap(try) task.wait(2 ^ (try - 1) * (0.7 + 0.6 * math.random())) end -- longer each time, and not everybody at once
+local function barred(err) return studio and (err:find("403") or err:find("API access") or err:find("publish")) ~= nil end -- Studio isn't allowed to save, no use trying again
+local function fetch(p)
+	local try, waited = 0, 0
+	while p.player.Parent do
+		local got, busy
+		local ok, err = pcall(function()
+			store:UpdateAsync(p.key, function(old)
+				local lock = type(old) == "table" and old.lock
+				got, busy = nil, lock and lock.id ~= ME and os.time() - lock.at < 300 and waited < 12 -- the server you just left is still writing
+				if busy then return nil end
+				got = tidy(old)
+				got.lock = {id = ME, at = os.time()}
+				return got, {p.id}
+			end)
+		end)
+		if ok and got then return got end
+		if ok then
+			waited += 2
+			task.wait(2)
+		else
+			try += 1
+			if try == 4 or barred(tostring(err)) then return nil, tostring(err) end
+			nap(try)
+		end
+	end
+	return nil
+end
+local function save(p, bye) -- bye: they left, so our name comes off
+	while p.busy do task.wait(0.1) end
+	p.busy = true
+	for try = 1, 5 do
+		local lost
+		local ok, err = pcall(function()
+			store:UpdateAsync(p.key, function(old)
+				lost = type(old) ~= "table" or not old.lock or old.lock.id ~= ME -- another server opened it after us, so that one is newer
+				if lost then return nil end
+				p.data.lock = not bye and {id = ME, at = os.time()} or nil
+				return p.data, {p.id}
+			end)
+		end)
+		if ok then
+			if lost then p.kept = false end
+			break
+		end
+		warn(("Couldn't save %s, try %d: %s"):format(p.player.Name, try, tostring(err)))
+		if try < 5 then nap(try) end
+	end
+	p.busy = false
+end
+
+---------------------------------------------------------------- what can happen to you
+local function near(p, at, far) -- are you really there? Generous, and it looks more than once: the message can be faster than your body
+	for _ = 1, 5 do
+		local c = p.player.Character
+		local root = c and c:FindFirstChild("HumanoidRootPart")
+		if root and ((root.Position - at) * Vector3.new(1, 0, 1)).Magnitude < far then return true end
+		task.wait(0.3)
+	end
+	return false
+end
+local function once(p, what)
+	if p.data.done[what] then return false end
+	p.data.done[what] = true
+	return true
+end
+local function rested(p, what, gap) -- at least `gap` seconds since the last time
+	local now = os.clock()
+	if now - (p.last[what] or -999) < gap then return false end
+	p.last[what] = now
+	return true
+end
+local function between(n, a, b) return type(n) == "number" and n >= a and n <= b end
+local RULES = {}
+function RULES.catch(p, name, kg)
+	local k = type(name) == "string" and Goods.FISH[name]
+	if not k or not between(kg, k.kg[1], k.kg[2]) or not rested(p, "catch", k.energy / 45) then return end -- nobody tires a fish out faster than that
+	local bag = p.data.bag
+	p.data.coins += Goods.worth(k, kg)
+	table.insert(bag, 1, {name = name, kg = math.round(kg * 10) / 10})
+	if #bag > Goods.BAG then table.remove(bag) end
+end
+function RULES.chest(p, at, worth)
+	if typeof(at) ~= "Vector3" or at.Y > -9 or not between(worth, 1, 90) or not near(p, at, 40) then return end
+	if rested(p, "chest", 1.5) and rested(p, ("%d %d"):format(at.X // 8, at.Z // 8), 170) then p.data.coins += math.round(worth) end
+end
+function RULES.isle(p, key)
+	local f = type(key) == "string" and key ~= "Home" and workspace.World:FindFirstChild(key)
+	local at = f and f:GetAttribute("Center")
+	if not at or p.data.isles[key] or not near(p, at, f:GetAttribute("Radius") + 150) then return end
+	p.data.isles[key] = true
+	p.data.coins += Goods.ISLAND
+end
+function RULES.bell(p) if near(p, workspace.World.Frostbell:GetAttribute("Center"), 90) and once(p, "bell") then p.data.coins += Goods.BELL end end
+function RULES.gift(p) if once(p, "gift") then p.data.boats.Driftwood = true end end
+function RULES.tutorial(p) if once(p, "tutorial") then p.data.coins += Goods.GIFT end end
+function RULES.dive(p) p.data.done.dive = true end
+function RULES.umbrella(p, key) -- buys it if you don't have it, then puts it in your hand
+	for _, u in Goods.UMBRELLAS do
+		if u.key == key then
+			if not p.data.umbrellas[key] then
+				if p.data.coins < u.price then return end
+				p.data.coins -= u.price
+				p.data.umbrellas[key] = true
+			end
+			p.data.umbrella = key
+		end
+	end
+end
+function RULES.boat(p, key)
+	local m = type(key) == "string" and boats:FindFirstChild(key)
+	local price = m and m:GetAttribute("Price")
+	if not price or p.data.boats[key] or p.data.coins < price then return end
+	p.data.coins -= price
+	p.data.boats[key] = true
+end
+
+local ask = Instance.new("RemoteFunction")
+ask.Name, ask.Parent = "SaveRemote", RS
+ask.OnServerInvoke = function(player, what, ...)
+	while player.Parent and not (live[player] and live[player].data) do task.wait(0.1) end -- still opening the save
+	local p = live[player]
+	if not p or p.waiting > 20 then return nil end -- nobody does that much at once
+	if RULES[what] then
+		p.waiting += 1
+		while p.asking do task.wait() end -- one thing after the other
+		p.asking = true
+		local ok, err = pcall(RULES[what], p, ...)
+		p.asking = false
+		p.waiting -= 1
+		if not ok then warn("PlayerSaves: " .. tostring(err)) end
+	end
+	local d = p.data
+	return {coins = d.coins, umbrella = d.umbrella, umbrellas = d.umbrellas, boats = d.boats, isles = d.isles, done = d.done, bag = d.bag, failed = p.failed}
+end
+function Saves.hasBoat(player, key)
+	local p = live[player]
+	return p ~= nil and p.data ~= nil and p.data.boats[key] == true
+end
+
+---------------------------------------------------------------- coming and going
+local function leave(player)
+	local p = live[player]
+	if not p or not p.data then return end -- still opening: join() closes it again
+	live[player] = nil
+	if not p.kept then return end
+	leaving += 1
+	save(p, true)
+	leaving -= 1
+end
+local function join(player)
+	if live[player] then return end
+	local p = {player = player, id = player.UserId, key = "User_" .. player.UserId, last = {}, waiting = 0, kept = false}
+	live[player] = p
+	local data, err
+	if store then data, err = fetch(p) end
+	if err then warn("Nothing is saved this time: " .. err) end
+	p.kept, p.failed = data ~= nil, err ~= nil and not barred(err)
+	p.data = data or tidy()
+	if not player.Parent then return leave(player) end
+	local pause = math.random() * EVERY -- so not everybody saves at the same moment
+	while p.kept and live[player] == p do
+		task.wait(pause)
+		pause = EVERY
+		if live[player] == p then save(p) end
+	end
+end
+Players.PlayerAdded:Connect(join)
+for _, q in Players:GetPlayers() do task.spawn(join, q) end
+Players.PlayerRemoving:Connect(leave)
+game:BindToClose(function() -- the server is closing: everyone at once, Roblox gives us 30 seconds
+	for player in live do task.spawn(leave, player) end
+	while leaving > 0 do task.wait(0.1) end
+end)
+return Saves

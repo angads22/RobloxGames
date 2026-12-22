@@ -1,0 +1,140 @@
+-- builds the whole map in the stand-in, plus a simple old home island, a body with legs, and boats that float
+local rgb, V, C, A = Color3.fromRGB, Vector3.new, CFrame.new, CFrame.Angles
+local SS, RS = game:GetService("ServerStorage"), game:GetService("ReplicatedStorage")
+local test = workspace.PuddleTest
+local function part(parent, name, size, cf, color) local p = Instance.new("Part") p.Name, p.Size, p.CFrame, p.Color, p.Material, p.Anchored = name, size, cf, color or rgb(120, 170, 90), Enum.Material.Grass, true p.Parent = parent return p end
+part(test.Street.Island, "Ground", V(124, 6, 124), C(0, 1.88, 0))
+part(test.Below.FlippedIsland, "Ground", V(124, 6, 124), C(0, -101.88, 0))
+local reef = Instance.new("Folder") reef.Name = "Reef" reef.Parent = test.Below
+for _, side in ipairs({"Street", "Below"}) do for n = 1, 3 do local p = test[side]["Puddle" .. n] p:SetAttribute("Radius", 9) p:SetAttribute("CloseAt", 0) end end
+local home = workspace.World.Home
+home:SetAttribute("Title", "Drizzle Cay") home:SetAttribute("Center", V(0, 0, 0)) home:SetAttribute("Radius", 62)
+for k = 0, 8 do part(home, "Dock", V(2.4, 0.5, 8), C(-60 - k * 2.4, 4.6, 20), rgb(150, 106, 74)) end
+local spot = part(home, "BoatSpot", V(6, 1, 10), C(-92, 0.5, 20) * A(0, 1.57, 0)) spot.Transparency = 1 spot.CanCollide = false
+spot:SetAttribute("Stand", V(-78, 7.6, 20))
+kit._auto = KITAUTO
+local I = require(SS.WorldIsles)
+LOG = I.all() .. "\n" .. tostring(require(SS.WorldTown).build())
+local prop = Instance.new("Folder") -- what the island keeps for its people
+for _, n in ipairs({"Pull", "Umbrella", "Map"}) do
+	local f = RS:FindFirstChild("PuddleInput") or (function() local q = Instance.new("Folder") q.Name = "PuddleInput" q.Parent = RS return q end)()
+	local a = Instance.new("InputAction") a.Name = n a.Parent = f
+	local t = Instance.new("InputBinding") t.Name = "Touch" t.Parent = a
+end
+-- who drives: the bot sets BOT.move (horizontal), BOT.look, BOT.mouse
+BOT = {move = V(0, 0, 0), look = V(0, 0, -1), jump = false}
+local cam = workspace.CurrentCamera
+METHODS({
+	WorldToViewportPoint = function(c, p)
+		local l = c._p.CFrame:Inverse() * p
+		local s = c._p.ViewportSize
+		local k = s.Y / 2 / math.tan(math.rad(c._p.FieldOfView / 2))
+		local on = l.Z < 0
+		local x, y = s.X / 2 + l.X / math.max(-l.Z, 0.01) * k, s.Y / 2 - l.Y / math.max(-l.Z, 0.01) * k
+		return V(x, y, -l.Z), on and x > 0 and x < s.X and y > 0 and y < s.Y
+	end,
+	InvokeServer = function(r, ...)
+		local a = r._p.OnServerInvoke(PLAYER, ...)
+		if r.Name ~= "SaveRemote" then return a end
+		task.wait(LAG or 0.1)
+		return PLAIN(a, "answer")
+	end,
+	SetNetworkOwner = function() end, PreloadAsync = function() end, IsLoaded = function() return true end, SetStateEnabled = function() end,
+	GetState = function(h) return h._state or Enum.HumanoidStateType.Running end,
+	ChangeState = function() end, GetAppliedDescription = function() end, LoadAnimation = function() return {} end,
+})
+MORE_DEFAULTS()
+for _, b in ipairs(RS.Boats:GetChildren()) do rawset(b.Seat, "_m", {Sit = function(seat, hum) seat.Occupant = hum hum.Sit = true hum.SeatPart = seat end}) end
+UISM = game:GetService("UserInputService")._m
+UISM.GetMouseLocation = function()
+	if BOT.aim then local p = cam:WorldToViewportPoint(BOT.aim) return Vector2.new(p.X, p.Y) end
+	return cam.ViewportSize / 2
+end
+function BODY(at)
+	local m = Instance.new("Model") m.Name = "Tester"
+	local h = part(m, "HumanoidRootPart", V(2, 2, 1), C(at)) h.Transparency = 1 h.Anchored = false h.AssemblyLinearVelocity = V(0, 0, 0)
+	for _, n in ipairs({"Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"}) do part(m, n, V(1, 2, 1), C(at)) end
+	m.PrimaryPart = h
+	local hum = Instance.new("Humanoid") hum.MoveDirection = V(0, 0, 0) hum.Jump = false hum.Parent = m
+	m.Parent = workspace
+	return m
+end
+local feet = RaycastParams.new()
+feet.FilterDescendantsInstances = {test, workspace.World}
+feet.RespectCanCollide = true
+local vy = 0
+SWIMMING = false
+RUN.PostSimulation:Connect(function(dt) -- after the game's own step
+	local c = PLAYER.Character
+	if not c then return end
+	local h, hum = c.HumanoidRootPart, c.Humanoid
+	local pos = h.Position
+	local v = V(0, 0, 0)
+	local fleet = workspace:FindFirstChild("Fleet")
+	for _, b in ipairs(fleet and fleet:GetChildren() or {}) do -- boats obey their two movers
+		local hull = b.PrimaryPart
+		local push, turn = hull:FindFirstChild("Push"), hull:FindFirstChild("Turn")
+		local seat = b.Seat
+		seat.ThrottleFloat, seat.SteerFloat = seat.Occupant and (BOT.throttle or 0) or 0, seat.Occupant and (BOT.steer or 0) or 0
+		if push and turn then
+			local to = CFrame.new(hull.Position + push.VectorVelocity * dt) * turn.CFrame.Rotation
+			if not rawget(b, "_rel") then local r, inv = {}, hull.CFrame:Inverse() for _, p in ipairs(b:GetDescendants()) do if p:IsA("BasePart") then r[p] = inv * p._p.CFrame end end rawset(b, "_rel", r) end
+			for p, rel in pairs(b._rel) do p._p.CFrame = to * rel end
+			hull.AssemblyLinearVelocity = push.VectorVelocity
+		end
+		if seat.Occupant and BOT.jump then seat.Occupant = nil hum.Sit = false h.CFrame = h.CFrame + V(4, 3, 4) BOT.jump = false end
+	end
+	local mover = h:FindFirstChildOfClass("LinearVelocity")
+	local wetHere = pos.Y < -98 or pos.Y < 1.5 and SIM.floor(pos.X, pos.Z) < pos.Y
+	local solid = workspace:Raycast(pos + V(0, 1.5, 0), V(0, -5.2, 0), feet)
+	if solid and pos.Y > -98 then wetHere = false end
+	hum.MoveDirection = hum.Sit and V(0, 0, 0) or BOT.move
+	hum.Jump = BOT.jump
+	local state = Enum.HumanoidStateType.Running
+	if hum.Sit then
+		state = Enum.HumanoidStateType.Seated
+		h.CFrame = hum.SeatPart.CFrame * C(0, 2, 0)
+		vy = 0
+	elseif mover and mover.Enabled then
+		v = mover.VectorVelocity
+		if wetHere then state = Enum.HumanoidStateType.Swimming end
+	elseif wetHere then
+		state = Enum.HumanoidStateType.Swimming
+		vy = 0
+		local d = BOT.move.Magnitude > 0.05 and BOT.look or V(0, 0, 0)
+		v = d * hum.WalkSpeed
+		if pos.Y > -98 and pos.Y + v.Y * dt > 1 then v = V(v.X, 0, v.Z) end
+	else
+		v = BOT.move * hum.WalkSpeed
+		local thrown = h.AssemblyLinearVelocity
+		if thrown.Y > 100 and thrown.Y > vy + 40 then vy = thrown.Y FLING = V(thrown.X, 0, thrown.Z) end
+		if LASTV and ((thrown - LASTV) * V(1, 0, 1)).Magnitude > 12 then FLING = V(thrown.X, 0, thrown.Z) end -- scripts may push sideways at any time
+		vy = vy - 196 * dt
+		if FLING then v = v + FLING if solid and vy < 0 then FLING = nil end end
+		if solid then
+			local up = solid.Position.Y + 3
+			if pos.Y + vy * dt <= up then
+				if vy < -20 then hum.StateChanged:Fire(Enum.HumanoidStateType.Freefall, Enum.HumanoidStateType.Landed) end
+				vy = 0
+				h.CFrame = h.CFrame + V(0, up - pos.Y, 0)
+			end
+			if BOT.jump then vy = 50 BOT.jump = false hum.StateChanged:Fire(Enum.HumanoidStateType.Running, Enum.HumanoidStateType.Jumping) end
+		else
+			state = Enum.HumanoidStateType.Freefall
+		end
+		v = V(v.X, vy, v.Z)
+	end
+	hum._state = state
+	if not hum.Sit then
+		local to = h.Position + v * dt
+		if to.Y < -98 and SIM.hollow(to.X, to.Z) then to = V(to.X, math.max(math.min(to.Y, -101), -190), to.Z) end
+		h.CFrame = CFrame.new(to) * h.CFrame.Rotation
+		h.AssemblyLinearVelocity = v
+		LASTV = v
+	else h.AssemblyLinearVelocity = hum.SeatPart.Parent.PrimaryPart.AssemblyLinearVelocity or v end
+	for _, n in ipairs({"Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"}) do c[n].CFrame = h.CFrame end
+	-- the camera follows
+	local eye = h.Position + V(0, 1.5, 0)
+	cam.Focus = CFrame.new(eye)
+	cam.CFrame = CFrame.lookAt(eye - BOT.look * 12, eye)
+end)

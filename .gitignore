@@ -1,0 +1,11 @@
+__pycache__/
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+.DS_Store
+# sounds and other bought files: their licences don't allow sharing them
+*.wav
+*.mp3
+*.ogg
+.env

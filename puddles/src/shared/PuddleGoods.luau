@@ -1,0 +1,42 @@
+-- Fish, umbrellas and rewards. Your screen shows them, the server keeps count with them, so both read this one list.
+local rgb = Color3.fromRGB
+local G = {}
+G.ISLAND, G.BELL, G.GIFT = 10, 25, 15 -- coins for finding an island / ringing the bell / finishing or skipping the tutorial
+G.BAG = 7 -- how many catches you carry around
+
+-- key = the name it's saved under: never change that one, or people lose their umbrella
+G.UMBRELLAS = { -- rows: what it's good at, raindrops out of 5, the real number. paint: the colours of its shop window
+	{key = "Old", name = "Old Umbrella", price = 0, reach = 45, pull = 1, air = 1, rows = {{"Reach", 2, "45"}, {"Pull", 2, "x1"}, {"Air", 2, "40 s"}}, paint = {rgb(222, 74, 70), rgb(250, 246, 238)}, about = "Found it on the beach. It mostly works."},
+	{key = "Reef", name = "Reef Umbrella", price = 60, reach = 60, pull = 1.25, air = 1.25, rows = {{"Reach", 3, "60"}, {"Pull", 3, "x1.25"}, {"Air", 3, "50 s"}}, paint = {rgb(42, 146, 158), rgb(252, 234, 192)}, about = "Holds a little extra air on the way down."},
+	{key = "Storm", name = "Storm Umbrella", price = 200, reach = 75, pull = 1.6, air = 1.5, rows = {{"Reach", 5, "75"}, {"Pull", 5, "x1.6"}, {"Air", 4, "60 s"}}, paint = {rgb(126, 88, 200), rgb(206, 184, 246)}, about = "Stitched for the biggest thing down there."},
+}
+
+-- model = which shape it uses, paint = its colours (body, fins), size = how big, energy = how long the fight is, value = coins. The names are saved too
+G.FISH = {
+	-- puddle worlds
+	["Puddle Perch"] = {color = rgb(120, 215, 170), size = 3, speed = 22, energy = 65, turn = 1.6, wild = 0.6, value = 5, kg = {0.4, 1.6}},
+	["Lanternfish"] = {color = rgb(255, 196, 110), size = 3.4, speed = 27, energy = 90, turn = 1.4, wild = 0.7, value = 10, kg = {1.2, 4}},
+	["Duskfin"] = {color = rgb(225, 120, 110), size = 4.6, speed = 33, energy = 130, turn = 0.9, wild = 1, value = 25, kg = {4, 11}},
+	["Stormray"] = {color = rgb(190, 150, 255), size = 5, speed = 39, energy = 170, turn = 0.6, wild = 1.2, value = 60, kg = {18, 46}},
+	-- one special fish under each far island
+	["Mossback"] = {model = "Duskfin", paint = {rgb(74, 128, 72), rgb(140, 178, 84)}, color = rgb(140, 200, 110), size = 5.4, speed = 31, energy = 140, turn = 1, wild = 0.9, value = 40, kg = {6, 16}},
+	["Emberkoi"] = {model = "Puddle Perch", paint = {rgb(238, 108, 52), rgb(255, 226, 190)}, color = rgb(255, 150, 80), size = 4.6, speed = 35, energy = 135, turn = 0.8, wild = 1, value = 45, kg = {3, 9}},
+	["Sporefin"] = {model = "Lanternfish", paint = {rgb(140, 92, 206), rgb(236, 120, 190)}, color = rgb(210, 140, 250), size = 4.4, speed = 32, energy = 145, turn = 0.8, wild = 1.1, value = 48, kg = {2, 8}},
+	["Glasswing"] = {model = "Stormray", paint = {rgb(168, 224, 244), rgb(214, 242, 252)}, clear = 0.3, color = rgb(180, 236, 255), size = 5.4, speed = 41, energy = 180, turn = 0.6, wild = 1.2, value = 85, kg = {14, 38}},
+	["Crown Ray"] = {model = "Stormray", paint = {rgb(230, 178, 72), rgb(250, 214, 120)}, color = rgb(255, 216, 120), size = 6.4, speed = 43, energy = 210, turn = 0.55, wild = 1.3, value = 120, kg = {30, 80}},
+	["Pennyfin"] = {model = "Puddle Perch", paint = {rgb(206, 126, 66), rgb(250, 206, 110)}, color = rgb(250, 194, 112), size = 3.8, speed = 31, energy = 110, turn = 0.9, wild = 0.9, value = 35, kg = {1, 4}},
+	["Bonefin"] = {model = "Duskfin", paint = {rgb(238, 228, 206), rgb(200, 96, 82)}, color = rgb(244, 232, 206), size = 5, speed = 33, energy = 135, turn = 0.9, wild = 1, value = 42, kg = {5, 13}},
+	["Cindermaw"] = {model = "Lanternfish", paint = {rgb(60, 46, 54), rgb(255, 122, 48)}, color = rgb(255, 156, 86), size = 5.2, speed = 35, energy = 150, turn = 0.8, wild = 1.1, value = 52, kg = {6, 18}},
+	["Rust Snapper"] = {model = "Puddle Perch", paint = {rgb(176, 98, 64), rgb(228, 168, 112)}, color = rgb(232, 158, 110), size = 4.4, speed = 30, energy = 115, turn = 1, wild = 0.9, value = 34, kg = {3, 10}},
+	["Glimmerfin"] = {model = "Lanternfish", paint = {rgb(250, 206, 110), rgb(130, 226, 220)}, color = rgb(255, 224, 146), size = 4, speed = 31, energy = 125, turn = 0.9, wild = 1, value = 44, kg = {1, 5}},
+	["Voidray"] = {model = "Stormray", paint = {rgb(46, 40, 96), rgb(96, 226, 220)}, color = rgb(136, 226, 240), size = 7, speed = 45, energy = 230, turn = 0.55, wild = 1.3, value = 150, kg = {40, 110}},
+	-- the open sea: deep = {how deep it lives, from, to}, odds = how common
+	["Sunscale"] = {model = "Puddle Perch", paint = {rgb(250, 190, 66), rgb(255, 128, 78)}, color = rgb(255, 214, 110), size = 3, speed = 21, energy = 55, turn = 1.7, wild = 0.5, value = 6, kg = {0.3, 1.4}, deep = {8, 60}, odds = 10},
+	["Bluerunner"] = {model = "Duskfin", paint = {rgb(52, 112, 206), rgb(120, 190, 240)}, color = rgb(130, 190, 255), size = 4, speed = 32, energy = 95, turn = 1.1, wild = 0.8, value = 14, kg = {2, 7}, deep = {14, 95}, odds = 7},
+	["Sand Skate"] = {model = "Stormray", paint = {rgb(206, 178, 130), rgb(228, 206, 164)}, color = rgb(236, 210, 160), size = 4.4, speed = 28, energy = 105, turn = 1, wild = 0.7, value = 20, kg = {5, 14}, deep = {20, 80}, odds = 4},
+	["Gloomjaw"] = {model = "Lanternfish", paint = {rgb(54, 48, 84), rgb(96, 82, 140)}, color = rgb(170, 160, 240), size = 5.8, speed = 36, energy = 165, turn = 0.8, wild = 1.1, value = 55, kg = {9, 26}, deep = {80, 170}, odds = 6},
+	["Old Trenchlight"] = {model = "Lanternfish", paint = {rgb(36, 60, 78), rgb(70, 214, 206)}, color = rgb(110, 240, 230), size = 10, speed = 44, energy = 260, turn = 0.5, wild = 1.3, value = 180, kg = {60, 160}, deep = {130, 240}, odds = 2},
+}
+for name, k in G.FISH do k.name = name k.model = k.model or name end
+function G.worth(k, kg) return math.round(k.value * (0.7 + 0.6 * (kg - k.kg[1]) / (k.kg[2] - k.kg[1]))) end -- heavier is worth more
+return G
