@@ -89,7 +89,11 @@ function O.inside(w, pos)
 	if w.kind == "drain" then return math.abs(h) < 9 end
 	return h > -2 and h < 4.3
 end
-function O.close(pos) for _, w in O.ways do if ((pos - w.at) * flat).Magnitude < w.r + 3 and math.abs(pos.Y - w.at.Y) < 14 then return true end end return false end
+function O.close(pos) -- not a good place to come back to: you'd fall in again
+	for _, w in O.places.Jungle.ways do if ((pos - w.at) * flat).Magnitude < w.r + 6 and math.abs(pos.Y - w.at.Y) < 14 then return true end end
+	for _, w in O.ways do if ((pos - w.at) * flat).Magnitude < w.r + 3 and math.abs(pos.Y - w.at.Y) < 14 then return true end end
+	return false
+end
 
 ---------------------------------------------------------------- flying: your umbrella holds you, warm air lifts you
 O.FALL, O.SPEED, O.LIFT = 13, 36, 44
@@ -137,27 +141,50 @@ local function toyBath(view, at)
 	water.CFrame = CFrame.new(at + (BATH.center - V(0, 1, 0) - mid) * TOY)
 	water.Parent = view
 end
+-- The jungle is different: it lies in the same sea as home, so you can sail there. Everything on it wakes up when you come near, whichever way you come
+local ISLE, peek = O.places.Jungle, nil -- peek: until when the pictures of the forest are being unpacked
+function O.coast(pos) return Map.coast(pos.X - Map.AT.X, pos.Z - Map.AT.Z) end -- how far inland you are there, negative = out at sea
+-- how much of the jungle's light there is where you look from: 0 = out at sea, 1 = off the beach, 2 = inland. Only between 1 and 2 the sea takes the colour of its rivers
+function O.near(eye)
+	local d = O.coast(eye)
+	return Map.smooth(-430, -60, d) + Map.smooth(-30, 120, d)
+end
+local function tend(d, from, now) -- d: see O.coast. from: the forest starts to grow around here
+	local far = Jungle.Q.from
+	if d > -far - 320 then
+		if ISLE.folder.Parent ~= root then ISLE.folder.Parent = root end
+	elseif d < -far - 420 and ISLE.folder.Parent then ISLE.folder.Parent = nil end
+	if not Jungle.awake() then
+		if d > -far then
+			Jungle.warm()
+			Jungle.start(from)
+			peek = now and now + 14 or nil
+		end
+	elseif d < -far - 220 then Jungle.stop() end
+	if d > -420 then Beasts.start(ISLE) elseif d < -640 then Beasts.stop() end
+end
 local shown = "all"
 function O.show(place) -- only the world you're in is really there. From the islands you'd see the others as pale boxes in the sky
 	if place == shown then return end
 	shown = place
-	for _, p in O.places do p.folder.Parent = p == place and root or nil end
-	if place and place.wild then
-		Jungle.warm()
-		Jungle.start(place.drop)
-		Beasts.start(place)
-	else
-		Jungle.stop()
-		Beasts.stop()
-	end
+	for _, p in O.places do if not p.wild then p.folder.Parent = p == place and root or nil end end
+	if place and place.wild then tend(1, place.drop) end -- you're about to stand in the middle of it
 end
+function O.stands() return Jungle.stands() end
 function O.update(dt, now, place, eye, char, extra)
 	tick += 1
 	O.show(place)
-	if place and place.wild then
+	if ISLE then
+		local d = place and not place.wild and -1e9 or O.coast(eye)
+		tend(d, eye, now)
 		local pos = char and char.PrimaryPart and char.PrimaryPart.Position or eye
-		Jungle.update(dt, now, eye, pos, O.behind and 0.025 or nil)
+		Jungle.update(dt, now, eye, pos, O.behind and 0.025 or d < 0 and 0.003 or nil) -- at sea there's time, and the boat shouldn't stutter
 		Beasts.update(dt, now, eye, pos)
+		if O.behind or not Jungle.awake() then peek = nil
+		elseif peek then -- coming by boat there's no curtain: the same trick, too small to see
+			Jungle.prepare(workspace.CurrentCamera.CFrame, true)
+			if now > peek then peek = nil Jungle.reveal() end
+		end
 	end
 	if place and movers[place.key] then
 		for _, m in movers[place.key] do

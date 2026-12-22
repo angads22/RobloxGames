@@ -4,7 +4,7 @@
 -- PuddleJungle asks it what grows where and how high the water stands. x and z count from the middle of the island, 0 is the sea.
 local M = {}
 local V, noise, abs, min, max, sqrt, exp, clamp = Vector3.new, math.noise, math.abs, math.min, math.max, math.sqrt, math.exp, math.clamp
-M.AT = V(12000, 3000, 12000) -- the middle of the island, at sea level
+M.AT = V(1300, 0, -1360) -- the middle of the island, at sea level: the north-east corner of the same sea as home
 
 ---------------------------------------------------------------- where things are
 M.CAMP = {x = 64, z = 266, r = 44, y = 16.5}
