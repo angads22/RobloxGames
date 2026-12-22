@@ -1,12 +1,19 @@
 # the jungle: the gate on the beach, the curtain, the chests and the way home. And the graphics menu
-# all of it, or one part: jungle.py visit, jungle.py menu
+# all of it, or one part: jungle.py visit, jungle.py menu, jungle.py low, jungle.py mix (someone comes back who chose low or an own mix last time)
 import subprocess,sys
 if len(sys.argv)<2:
-    for q in [subprocess.Popen([sys.executable,__file__,p]) for p in ('visit','menu')]: q.wait()
+    for q in [subprocess.Popen([sys.executable,__file__,p]) for p in ('visit','menu','low','mix')]: q.wait()
     sys.exit()
 part=sys.argv[1]
+KEPT={'low':'{level = 1, far = 3, plants = 3, shade = true, glow = true, sway = true, dust = true, speed = false}','mix':'{level = 5, far = 1, plants = 4, shade = false, glow = false, sway = true, dust = false, speed = true}'}
+if part in KEPT:
+    import uitest
+    old=uitest.client
+    def client():
+        L=old(); L.execute('STORE.data = {User_1 = {coins = 5, umbrella = "Old", umbrellas = {Old = true}, boats = {Driftwood = true}, isles = {}, bag = {}, done = {gift = true, tutorial = true}, look = {pc = %s}}}'%KEPT[part]); return L
+    uitest.client=client
 from bot import *
-x('BOTON = false for k = 1, 60 do if UI.gui:FindFirstChild("Skip") and UI.gui.Skip.Visible then break end STEP(0.5) end UI.gui.Skip.Activated:Fire() STEP(4)')
+x('BOTON = false for k = 1, 60 do if UI.gui:FindFirstChild("Skip") and UI.gui.Skip.Visible then break end STEP(0.5) end if UI.gui:FindFirstChild("Skip") then UI.gui.Skip.Activated:Fire() end STEP(4)')
 x('''
 V = Vector3.new GOOD, BAD = 0, 0
 Other = require(PLAYER.PlayerScripts.PuddleOther) Graphics = require(PLAYER.PlayerScripts.PuddleGraphics) AT = require(game:GetService("ReplicatedStorage").JungleMap).AT
@@ -57,4 +64,10 @@ local b, Q = UI.root.Graphics.Board, JUNGLE.Q local function lv() return select(
 shut.Activated:Fire() STEP(0.4) b.Auto.Activated:Fire() STEP(0.4) UI.closeAll() put(DRY) STEP(25) test("smooth: it stays at the top", lv() == 4, lv()) STEP(7, 1 / 30) test("30 frames a second for a while: one down", lv() == 3, lv()) STEP(5, 1 / 30) test("then it waits before the next step", lv() == 3, lv()) STEP(12, 1 / 30) test("still slow: another one down", lv() == 2, lv())
 STEP(2) go() STEP(2) test("the jungle counts for itself", wild() and lv() == 4, lv()) STEP(6, 1 / 20) test("no hurry while it's still loading", lv() == 4, lv()) STEP(9, 1 / 20) test("slow there: one down", lv() == 3, lv()) STEP(60, 1 / 10) test("it ends at low", lv() == 1 and Q.shade == 0, lv())
 put(Other.places.Jungle.ways[1].at) STEP(2) test("home keeps its own", home() and lv() == 2, lv()) shut.Activated:Fire() STEP(0.4) b.High.Activated:Fire() STEP(0.4) UI.closeAll() STEP(40, 1 / 20) test("your own choice stays, however slow", select(2, Graphics.now()) == 3 and Q.full == 120, Q.full)''','menu')
+t('low from last time',r'''
+local Q, L = JUNGLE.Q, game:GetService("Lighting") test("your choice from last time", select(2, Graphics.now()) == 1, select(2, Graphics.now())) test("it counts", Q.full == 45 and Q.shade == 0 and not Q.sway and not Q.dust, Q.full) test("no shadows", L.GlobalShadows == false) test("no glow", not (L:FindFirstChildOfClass("BloomEffect") or {}).Enabled)
+go() STEP(2) test("in the jungle too", wild() and Q.full == 45 and L.GlobalShadows == false, Q.full) UI.root.Graphics.Board.Auto.Activated:Fire() STEP(0.3) test("and you can still change it", select(2, Graphics.now()) == 0 and Q.full == 170, Q.full)''','low')
+t('the mix from last time',r'''
+local Q = JUNGLE.Q test("your own mix", select(2, Graphics.now()) == 5, select(2, Graphics.now())) test("every part of it", Q.full == 45 and Q.shrub == 215 and Q.shade == 0 and Q.sway and not Q.dust, SHOW(Q)) test("no shadows", game:GetService("Lighting").GlobalShadows == false)
+UI.root.Graphics.Board.shade.Activated:Fire() STEP(3) test("change one thing, the rest stays", Q.shade > 0 and Q.full == 45 and Q.shrub == 215 and select(2, Graphics.now()) == 5, SHOW(Q))''','mix')
 print('PASSED',L.eval('GOOD'),'WRONG',L.eval('BAD'))
