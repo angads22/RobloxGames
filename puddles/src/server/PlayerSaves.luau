@@ -21,7 +21,7 @@ if not store then warn("Nothing is saved this time: " .. why) end
 local function tidy(d) -- a brand-new player, or an older save with whatever is missing filled in
 	d = type(d) == "table" and d or {}
 	d.coins = type(d.coins) == "number" and math.max(0, math.floor(d.coins)) or 0
-	for _, k in {"umbrellas", "boats", "isles", "done", "bag"} do if type(d[k]) ~= "table" then d[k] = {} end end
+	for _, k in {"umbrellas", "boats", "isles", "done", "bag", "look"} do if type(d[k]) ~= "table" then d[k] = {} end end
 	local first = Goods.UMBRELLAS[1].key
 	d.umbrellas[first] = true
 	if not d.umbrellas[d.umbrella or ""] then d.umbrella = first end
@@ -179,6 +179,17 @@ function RULES.boat(p, key)
 	p.data.boats[key] = true
 end
 
+function RULES.look(p, kind, s) -- the graphics menu, once for each kind of device. Only what we know, nothing else gets into the save
+	if not table.find({"pc", "phone", "pad"}, kind) or type(s) ~= "table" then return end
+	local n = {}
+	for k, r in {level = {0, 5}, far = {1, 4}, plants = {1, 4}} do
+		if not between(s[k], r[1], r[2]) then return end
+		n[k] = math.floor(s[k])
+	end
+	for _, k in {"shade", "glow", "sway", "dust", "speed"} do n[k] = s[k] == true end
+	p.data.look[kind] = n
+end
+
 local ask = Instance.new("RemoteFunction")
 ask.Name, ask.Parent = "SaveRemote", RS
 ask.OnServerInvoke = function(player, what, ...)
@@ -195,7 +206,7 @@ ask.OnServerInvoke = function(player, what, ...)
 		if not ok then warn("PlayerSaves: " .. tostring(err)) end
 	end
 	local d = p.data
-	return {coins = d.coins, umbrella = d.umbrella, umbrellas = d.umbrellas, boats = d.boats, isles = d.isles, done = d.done, bag = d.bag, job = d.job, failed = p.failed}
+	return {coins = d.coins, umbrella = d.umbrella, umbrellas = d.umbrellas, boats = d.boats, isles = d.isles, done = d.done, bag = d.bag, look = d.look, job = d.job, failed = p.failed}
 end
 function Saves.hasBoat(player, key)
 	local p = live[player]

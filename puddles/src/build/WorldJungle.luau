@@ -1,6 +1,7 @@
 -- Build tool: the jungle island. Run it in Studio's edit mode, piece by piece:
 -- J.kit() makes clean models out of the imports in ServerStorage.JungleImport and puts them in ReplicatedStorage.JungleKit.
--- J.ground() makes the land from ReplicatedStorage.JungleMap, J.props() puts camp, rocks, logs, falls and the ways home in it, J.all() does both.
+-- J.ground() makes the land from ReplicatedStorage.JungleMap, J.props() puts camp, rocks, logs, falls and the way home in it,
+-- J.home() builds the gate on the beach of the home island, J.all() does all three.
 -- Every model and picture in here was made for this game in Blender (puddles/models).
 local SS, RS = game:GetService("ServerStorage"), game:GetService("ReplicatedStorage")
 local J = {}
@@ -354,6 +355,25 @@ local function rocks(f, rng)
 	return n
 end
 
+-- a signpost. The first and third board point right, the second one left
+local function sign(f, q, words)
+	local function write(cf, wide, what)
+		local p = ghost(f, "Words", V(wide, 1, 0.05), cf)
+		local g, t = Instance.new("SurfaceGui"), Instance.new("TextLabel")
+		g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence, g.MaxDistance = Enum.NormalId.Back, Enum.SurfaceGuiSizingMode.PixelsPerStud, 60, 1, 120
+		t.BackgroundTransparency, t.Size, t.Text, t.TextScaled, t.TextColor3, t.TextTransparency = 1, UDim2.fromScale(1, 1), what, true, rgb(238, 226, 196), 0.12
+		t.FontFace = Font.new("rbxasset://fonts/families/PermanentMarker.json")
+		t.Parent, g.Parent = g, p
+	end
+	thing(f, "sign", q)
+	hard(f, q * C(0, 4, 0), V(0.9, 8, 0.9))
+	for i, b in {{1.45, 7.17, 4.4, 0.026}, {-1.25, 5.65, 4, 0.03}, {1.05, 4.42, 3.6, 0.032}} do
+		if words[i] then -- on the front, and on the back next to the post
+			write(q * C(b[1], b[2], 0.43) * A(0, 0, b[4]), b[3], words[i])
+			write(q * C(b[1] + (i == 2 and -0.45 or 0.45), b[2], 0.27) * A(0, PI, -b[4]), b[3] - 0.9, words[i])
+		end
+	end
+end
 local function camp(f)
 	local c = Map.CAMP
 	local function by(angle, r) return c.x + cos(math.rad(angle)) * r, c.z + sin(math.rad(angle)) * r end
@@ -418,31 +438,12 @@ local function camp(f)
 	x, z = by(80, 34) barrel(at(x, z), 1)
 	x, z = by(134, 27) crate(at(x, z, 1.2), 0.9)
 	for _, l in {{18, 20}, {-68, 22}, {90, 21}, {146, 22}} do x, z = by(l[1], l[2]) lamp(x, z, -face(fx, fz, x, z) + PI / 2) end
-	-- signs where the paths begin. The first and third board point right, the second one left
-	local function sign(sx, sz, turn, words)
-		local q = at(sx, sz, turn)
-		thing(f, "sign", q)
-		hard(f, q * C(0, 4, 0), V(0.9, 8, 0.9))
-		local function write(cf, wide, what)
-			local p = ghost(f, "Words", V(wide, 1, 0.05), cf)
-			local g, t = Instance.new("SurfaceGui"), Instance.new("TextLabel")
-			g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence, g.MaxDistance = Enum.NormalId.Back, Enum.SurfaceGuiSizingMode.PixelsPerStud, 60, 1, 120
-			t.BackgroundTransparency, t.Size, t.Text, t.TextScaled, t.TextColor3, t.TextTransparency = 1, UDim2.fromScale(1, 1), what, true, rgb(238, 226, 196), 0.12
-			t.FontFace = Font.new("rbxasset://fonts/families/PermanentMarker.json")
-			t.Parent, g.Parent = g, p
-		end
-		for i, b in {{1.45, 7.17, 4.4, 0.026}, {-1.25, 5.65, 4, 0.03}, {1.05, 4.42, 3.6, 0.032}} do
-			if words[i] then -- on the front, and on the back next to the post
-				write(q * C(b[1], b[2], 0.43) * A(0, 0, b[4]), b[3], words[i])
-				write(q * C(b[1] + (i == 2 and -0.45 or 0.45), b[2], 0.27) * A(0, PI, -b[4]), b[3] - 0.9, words[i])
-			end
-		end
-		table.insert(taken, {sx, sz, 3})
-	end
+	-- signs where the paths begin
 	x, z = by(-66, 34)
-	sign(x, z, face(x, z, fx, fz) + 0.3, {"Waterfalls", "Lake", "Lookout"})
-	sign(103, 276, face(103, 276, 118, 318), {"Elephants", "Base camp", "Lookout"})
-	sign(115, 314, face(115, 314, 96, 296), {nil, "Home"})
+	for _, s in {{x, z, face(x, z, fx, fz) + 0.3, {"Waterfalls", "Lake", "Lookout"}}, {103, 276, face(103, 276, 118, 318), {"Elephants", "Base camp", "Lookout"}}, {115, 314, face(115, 314, 96, 296), {nil, "Home"}}} do
+		sign(f, at(s[1], s[2], s[3]), s[4])
+		table.insert(taken, {s[1], s[2], 3})
+	end
 	-- the jetty: from the shore out into the lake
 	local lx, lz = c.x, c.z
 	local dir = V(-70 - c.x, 0, 216 - c.z).Unit
@@ -500,6 +501,7 @@ function J.gate(f, cf, to)
 		model(g, "boulder3", cf * C(k * 6.6, 0.1, 6.4) * A(0, k * 2.6, 0.1), 0.8)
 	end
 	model(g, "slab", cf * C(0, 13.6, -1.6) * A(0.03, 0.06, -0.03), 2.35)
+	model(g, "cliff1", cf * C(0.6, 3.6, -7.6) * A(0, 0.1, 0), 0.74) -- behind the water it's dark
 	model(g, "boulder1", cf * C(-5.5, 15.4, -3) * A(0.1, 0.8, 0.1), 0.9)
 	model(g, "boulder2", cf * C(5.4, 14.8, -4) * A(0, 2.2, 0), 0.8)
 	model(g, "log2", cf * C(1.5, 16.6, 0.6) * A(0, 0.25, 0.05), 0.85)
@@ -512,11 +514,25 @@ function J.gate(f, cf, to)
 	return g
 end
 
-function J.props()
+local function ready()
 	Map, taken = require(RS.JungleMap:Clone()), {}
 	AT = Map.AT
 	cast = RaycastParams.new()
 	cast.FilterType, cast.FilterDescendantsInstances, cast.IgnoreWater = Enum.RaycastFilterType.Include, {workspace.Terrain}, true
+end
+-- the way in from home: on the beach where you arrive, with its back against the rocks
+function J.home()
+	ready()
+	local props = workspace.PuddleTest.Street.Props
+	if props:FindFirstChild("JungleGate") then props.JungleGate:Destroy() end
+	local f, cf = folder("JungleGate"), C(13.5, 1.8, 35) * A(0, -0.65, 0)
+	J.gate(f, cf, "Jungle")
+	sign(f, cf * C(-17, 0, 8) * A(0, -0.8, 0), {"The Jungle", "Shop", "Beach"})
+	f.Parent = props
+	return "gate at home: " .. #f:GetDescendants()
+end
+function J.props()
+	ready()
 	local all = workspace:FindFirstChild("Worlds")
 	if all:FindFirstChild("Jungle") then all.Jungle:Destroy() end
 	world = Instance.new("Folder")
@@ -579,5 +595,5 @@ function J.repaint(b, slot)
 	ch.Size = nil -- comes with the answer, but isn't wanted back
 	workspace.Terrain:WriteVoxelChannels(r, 4, ch)
 end
-function J.all() J.ground() task.wait(1) return J.props() end
+function J.all() J.ground() task.wait(1) J.home() return J.props() end
 return J

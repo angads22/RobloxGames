@@ -10,9 +10,10 @@ local TweenService = game:GetService("TweenService")
 local Prompts = game:GetService("ProximityPromptService")
 local RS = game:GetService("ReplicatedStorage")
 local function get(name) return require(script.Parent:WaitForChild(name)) end
-local UI, Graphics = get("PuddleUI"), get("PuddleGraphics")
+local UI = get("PuddleUI")
 local bootAt = os.clock()
 UI.loading(true)
+local Graphics = get("PuddleGraphics")
 local Save, Goods = get("PuddleSave"), require(RS:WaitForChild("PuddleGoods"))
 Save.load() -- can take a few seconds, so ask first
 if not game:IsLoaded() then game.Loaded:Wait() end
@@ -134,7 +135,9 @@ local function mood(kind, depth, look)
 	Sound.underwater(wet)
 end
 mood("air")
-Graphics.onChange = function() moodKind = nil end -- the light is set again with the next frame
+Graphics.onChange = function() moodKind, dressed = nil, true end -- the light is set again with the next frame
+for _, p in Other.places do if p.wild then Graphics.watch(p.folder) end end
+Graphics.watch(street:WaitForChild("Props"))
 
 ---------------------------------------------------------------- tell everyone what's solid
 Weather.ground({street, workspace.World, workspace.Terrain})
@@ -328,6 +331,7 @@ local function go(newState, pos, pud, to) -- to: the other world, if that's wher
 	inSea, under, landedFor = false, false, 0
 	breath, grip = lungs(), 100
 	UI.closeAll()
+	Graphics.settle()
 	local isBelow = newState == "below"
 	local dives = isBelow or to and to.deep
 	local walk = legs()
@@ -483,6 +487,7 @@ Save.listen(function(s) -- its numbers always win over what this screen made of 
 	Jobs.heard(s, not met)
 	if not met then -- just joined: the islands on your map and your last catches
 		met = true
+		Graphics.load(s.look)
 		for _, i in World.isles do i.seen = i.seen or s.isles[i.key] end
 		for key in s.done do if key:sub(1, 6) == "world_" then seenWorlds[key:sub(7)] = true end end
 		for n = #s.bag, 1, -1 do

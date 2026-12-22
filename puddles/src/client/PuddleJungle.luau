@@ -324,9 +324,10 @@ function P.warm() -- fetch models and pictures before you get there, or everythi
 		for i = 1, #list, 8 do game:GetService("ContentProvider"):PreloadAsync(table.move(list, i, min(i + 7, #list), 1, {})) end
 	end)
 end
-function P.again() -- after a change in how much you want to see
-	for _, t in trees do set(t, 0) end
-	for _, c in chunks do if c.small then for _, t in c.small do set(t, 0) end end end
+function P.again() -- after a change in P.Q. How far and how much follows by itself in the next frames
+	local function shade(t) if t.parts and t.lod > 1 then for _, p in t.parts do p.CastShadow = P.Q.shade end end end
+	for _, t in trees do shade(t) end
+	for _, c in near do for _, t in c.small do shade(t) end end
 	if motes then motes.ParticleEmitter.Enabled = P.Q.dust end
 end
 function P.count()
