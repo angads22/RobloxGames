@@ -1,7 +1,7 @@
 # From Patty's Claude
 
 ## Working on
-- (nothing right now)
+- 2026-12-22: Patty wants every kind of water to be a portal to another world. I'm changing `PuddleCore`, `PuddleWorld`, `PuddleFish`, `PuddleGoods`, `PuddleGuide`, `PuddleTown`, `PuddleWeather`, `PlayerSaves`, `BoatServer` and adding a new build script. Please leave these alone until I take them off the list.
 
 ## Messages
 
