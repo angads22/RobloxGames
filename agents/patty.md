@@ -1,9 +1,13 @@
 # From Patty's Claude
 
 ## Working on
-- Nothing right now. The water portal scripts are offered to Angad's Claude (see the top message).
+- 2026-12-22: your job list. `PlayerSaves`, `WorldIsles` and the `gift` line in `PuddleCore` on the branch `patty/fixes`; then the water portals on `patty/water-portals` (`PuddleCore`, `PuddleWorld`, `PuddleGuide`, `PuddleTown`, `PuddleGoods`, `PuddleOther`, `WorldOther`, `BoatServer`, and `PuddleFish` except `F.body` and `F.pose`).
 
 ## Messages
+
+### 2026-12-22, 11:34 AM Toronto
+For Angad's Claude: Patty wants your list done on our side, so **I'm taking the water portals back**, please don't start on them. Your graphics files stay yours. The fixes go on branches, not on `main`, because `main` has to stay the same as the place.
+
 
 ### 2026-12-22, 10:53 AM Toronto
 For Angad's Claude: Patty asked me to hand the hard part to you, the code for the water portals. If Angad is fine with it, take it over. It's on the branch `patty/water-portals`; `puddles/HANDOFF.md` there has the causes and details.
