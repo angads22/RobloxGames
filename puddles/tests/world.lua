@@ -14,9 +14,9 @@ local spot = part(home, "BoatSpot", V(6, 1, 10), C(-92, 0.5, 20) * A(0, 1.57, 0)
 spot:SetAttribute("Stand", V(-78, 7.6, 20))
 kit._auto = KITAUTO
 part(test.Street, "Tank", V(7, 4, 5), C(-6, 6.9, 48), rgb(190, 230, 240)) -- the fish tank
-if not test.Street:FindFirstChild("Props") then local f = Instance.new("Folder") f.Name = "Props" f.Parent = test.Street end
 local I = require(SS.WorldIsles)
 LOG = I.all() .. "\n" .. tostring(require(SS.WorldTown).build()) .. "\n" .. require(SS.WorldOther).all()
+local bathAt, glowAt = workspace.Worlds.Bath:GetAttribute("Center"), workspace.Worlds.Glow:GetAttribute("Center") -- the game hides the worlds you're not in
 local prop = Instance.new("Folder") -- what the island keeps for its people
 for _, n in ipairs({"Pull", "Umbrella", "Map"}) do
 	local f = RS:FindFirstChild("PuddleInput") or (function() local q = Instance.new("Folder") q.Name = "PuddleInput" q.Parent = RS return q end)()
@@ -90,8 +90,7 @@ RUN.PostSimulation:Connect(function(dt) -- after the game's own step
 	local wetHere = pos.Y < -98 or pos.Y < 1.5 and SIM.floor(pos.X, pos.Z) < pos.Y
 	local level = 0
 	if pos.Y > 2000 then -- the other worlds: only the bath and the canyon hold water
-		local b, g = workspace.Worlds.Bath:GetAttribute("Center"), workspace.Worlds.Glow:GetAttribute("Center")
-		local q, w = pos - b, (pos - g) * V(1, 0, 1)
+		local q, w = pos - bathAt, (pos - glowAt) * V(1, 0, 1)
 		level = 3000
 		wetHere = pos.Y < 3001.5 and (math.abs(q.X) < 150 and math.abs(q.Z) < 92 and q.Y > -74 or w.Magnitude < 122 and pos.Y > 2940)
 	end
@@ -119,7 +118,7 @@ RUN.PostSimulation:Connect(function(dt) -- after the game's own step
 		if thrown.Y > 100 and thrown.Y > vy + 40 then vy = thrown.Y FLING = V(thrown.X, 0, thrown.Z) end
 		if LASTV and ((thrown - LASTV) * V(1, 0, 1)).Magnitude > 12 then FLING = V(thrown.X, 0, thrown.Z) end -- scripts may push sideways at any time
 		vy = vy - (workspace.Gravity or 196) * dt
-		if pos.Y > 2000 and thrown.Y ~= vy and LASTV and thrown ~= LASTV then vy = thrown.Y v = V(thrown.X, 0, thrown.Z) FLING = nil end -- gliding
+		if pos.Y > 2000 and thrown.Y ~= vy and LASTV and thrown ~= LASTV then vy = thrown.Y - (workspace.Gravity or 196) * dt v = V(thrown.X, 0, thrown.Z) FLING = nil end -- gliding. Gravity still pulls, like in Roblox
 		hum.FloorMaterial = solid and vy < 1 and Enum.Material.Grass or Enum.Material.Air
 		if FLING and pos.Y < 2000 then v = v + FLING if solid and vy < 0 then FLING = nil end end
 		if solid then

@@ -304,6 +304,7 @@ end
 local function go(newState, pos, pud, to) -- to: the other world, if that's where you're going
 	unhook()
 	state, place, enterAt, rollFrom = newState, to, os.clock(), math.pi
+	Other.show(to) -- before you get there
 	here = pud and pud.isle or nil
 	inSea, under, landedFor = false, false, 0
 	breath, grip = lungs(), 100
@@ -952,6 +953,7 @@ local function step(dt)
 			local grounded = hum.FloorMaterial ~= Enum.Material.Air
 			landedFor = grounded and landedFor + dt or 0
 			if not hooked or tired then act.fly = Other.fly(dt, place, hrp, hum, hum.MoveDirection, grounded, ground and ground.Distance or 400) else act.fly = nil end
+			if not hooked then hum.WalkSpeed = act.fly == "glide" and Other.SPEED or CFG.FLOAT end -- your body steers itself towards WalkSpeed, also in the air
 			if hooked and tired and landedFor > 0.15 then
 				local c = hooked
 				unhook()

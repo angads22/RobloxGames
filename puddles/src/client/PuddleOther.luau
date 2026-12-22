@@ -83,10 +83,11 @@ local free = 0 -- how long you've been in the air
 function O.fly(dt, p, hrp, hum, dir, grounded, ground)
 	free = grounded and 0 or free + dt
 	local pos, v = hrp.Position, hrp.AssemblyLinearVelocity
+	local hold = workspace.Gravity * dt -- what gravity takes off again before the next frame. Without it you sink more than twice as fast as FALL
 	for _, l in p.lifts do
 		if ((pos - l.at) * flat).Magnitude < l.r and pos.Y > l.at.Y - 26 and pos.Y < l.top then
 			local up = math.min(O.LIFT, (l.top - pos.Y) * 2 + 8)
-			hrp.AssemblyLinearVelocity = V(v.X, v.Y + (up - v.Y) * math.min(1, dt * 5), v.Z)
+			hrp.AssemblyLinearVelocity = V(v.X, v.Y + (up - v.Y) * math.min(1, dt * 5) + hold, v.Z)
 			return "lift"
 		end
 	end
@@ -94,15 +95,22 @@ function O.fly(dt, p, hrp, hum, dir, grounded, ground)
 	if ground > 95 and v.Y > -90 and pos.Y > p.center.Y + 60 then return "drop" end -- the first long fall out of the sea
 	local goal = dir.Magnitude > 0.05 and dir.Unit * O.SPEED or Vector3.zero
 	local side = (v * flat):Lerp(goal, math.min(1, dt * 2.6))
-	hrp.AssemblyLinearVelocity = V(side.X, v.Y + (-O.FALL - v.Y) * math.min(1, dt * 6), side.Z)
+	hrp.AssemblyLinearVelocity = V(side.X, v.Y + (-O.FALL - v.Y) * math.min(1, dt * 6) + hold, side.Z)
 	return "glide"
 end
 
 ---------------------------------------------------------------- everything that moves, and the see-through water in barrels and wells
 local windows, tick = {}, 0
 local BATH = O.places.Bath
+local shown = "all"
+function O.show(place) -- only the world you're in is really there. From the islands you'd see the others as pale boxes in the sky
+	if place == shown then return end
+	shown = place
+	for _, p in O.places do p.folder.Parent = p == place and root or nil end
+end
 function O.update(dt, now, place, eye, char, extra)
 	tick += 1
+	O.show(place)
 	if place and movers[place.key] then
 		for _, m in movers[place.key] do
 			local p = m.p

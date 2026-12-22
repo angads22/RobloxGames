@@ -433,14 +433,15 @@ function MAKE.fall(m, cf, rng)
 	return 6, 4.2, "Glow", "fall"
 end
 local function top(key) return key == "Home" and workspace.PuddleTest.Street or workspace.World[key].Top end
-local function clearSpot(key, rng, near, from, to, gap, taken) -- flat, empty ground, as close to `near` as possible
+local function clearSpot(key, rng, near, from, to, gap, taken, tries) -- flat, empty ground, as close to `near` as possible
 	local isle = workspace.World[key]
 	local root = top(key)
 	local ground, stuff = RaycastParams.new(), OverlapParams.new()
 	ground.FilterType, ground.FilterDescendantsInstances = Enum.RaycastFilterType.Include, {root}
 	stuff.FilterType, stuff.FilterDescendantsInstances = Enum.RaycastFilterType.Include, {root}
-	for try = 1, 260 do
-		local d = from + (to - from) * (try / 260) ^ 0.7 * rng:NextNumber(0.6, 1)
+	tries = tries or 260
+	for try = 1, tries do
+		local d = from + (to - from) * (try / tries) ^ 0.7 * rng:NextNumber(0.6, 1)
 		local a = rng:NextNumber(0, 6.28)
 		local x, z = near.X + cos(a) * d, near.Z + sin(a) * d
 		local hit = workspace:Raycast(V(x, 170, z), V(0, -180, 0), ground)
@@ -460,27 +461,56 @@ local function clearSpot(key, rng, near, from, to, gap, taken) -- flat, empty gr
 		end
 	end
 end
-local PLAN = { -- what stands on each island, how far from the dock to look
-	Home = {{"barrel", 6, 40}, {"well", 24, 90}, {"bucket", 30, 120}, {"fall", 60, 200}}, Town = {{"barrel", 8, 60}, {"barrel", 40, 160}, {"well", 30, 200}, {"fall", 40, 260}},
+-- small plants and shells have no CanQuery, so clearSpot can't see them: the ones that stand where the water goes move over
+local SMALL = {Tuft1 = true, Tuft2 = true, Reed = true, Flower1 = true, Flower2 = true, Flower3 = true, Mushroom = true, Starfish = true, Shell = true}
+local function moveOver(key, at, reach)
+	local root = top(key)
+	local ground, stuff = RaycastParams.new(), OverlapParams.new()
+	ground.FilterType, ground.FilterDescendantsInstances = Enum.RaycastFilterType.Include, {root}
+	stuff.FilterType, stuff.FilterDescendantsInstances = Enum.RaycastFilterType.Include, {root}
+	local function floor(p) local hit = workspace:Raycast(V(p.X, at.Y + 20, p.Z), V(0, -40, 0), ground) return hit and hit.Instance.Name == "Ground" and hit.Position end
+	for _, m in root:GetDescendants() do
+		local p = SMALL[m.Name] and m:IsA("Model") and m:FindFirstChildWhichIsA("BasePart")
+		local away = p and (p.Position - at) * V(1, 0, 1)
+		if away and away.Magnitude < reach and math.abs(p.Position.Y - at.Y) < 6 then
+			local from, a = floor(p.Position), math.atan2(away.Z, away.X)
+			for k = 0, 11 do -- the nearest free spot around it
+				local b = a + (k % 2 == 0 and 1 or -1) * math.ceil(k / 2) * PI / 6
+				local to = floor(at + V(cos(b), 0, sin(b)) * (reach + 0.4))
+				local free = from and to and math.abs(to.Y - from.Y) < 1.6
+				for _, q in free and workspace:GetPartBoundsInBox(C(to + V(0, 1.6, 0)), V(1.8, 2.4, 1.8), stuff) or {} do if q.Name ~= "Ground" and q.Transparency < 1 then free = false end end
+				if free then
+					for _, q in m:GetDescendants() do if q:IsA("BasePart") then q.CFrame += to - from end end
+					break
+				end
+			end
+		end
+	end
+end
+local PLAN = { -- what stands on each island, how far from the dock to look (and how often: Home is full, so it takes longer)
+	Home = {{"barrel", 6, 70, 1500}, {"well", 24, 170, 3000}, {"bucket", 30, 120}, {"fall", 60, 230, 6000}}, Town = {{"barrel", 8, 60}, {"barrel", 40, 160}, {"well", 30, 200}, {"fall", 40, 260}},
 	Pinewatch = {{"barrel", 8, 60}, {"well", 60, 200}, {"fall", 40, 220}}, Maple = {{"well", 14, 90}, {"bucket", 60, 220}, {"fall", 60, 240}}, Bonesand = {{"barrel", 8, 60}, {"well", 60, 240}},
 	Cinder = {{"bucket", 8, 60}, {"fall", 30, 240}}, Mire = {{"barrel", 8, 80}, {"fall", 40, 240}}, Frostbell = {{"bucket", 8, 60}, {"well", 40, 240}, {"fall", 40, 260}}, Court = {{"well", 14, 100}, {"fall", 60, 260}},
 	Wreck = {{"barrel", 6, 60}, {"barrel", 30, 140}}, Keys = {{"barrel", 6, 40}, {"bucket", 40, 200}},
 }
 local GAP = {barrel = 2.6, bucket = 2.6, well = 6.4, fall = 9}
+local REACH = {barrel = 2.9, bucket = 2.9, well = 5.9} -- no plants closer than this. At the foot of a waterfall they look right
 function O.ways()
 	local log, made = {}, 0
 	local tones = {"teal", "red", "yellow", "purple", "pink", "orange", "green"}
 	for _, key in {"Home", "Town", "Pinewatch", "Maple", "Bonesand", "Cinder", "Mire", "Frostbell", "Court", "Wreck", "Keys"} do
 		local props = top(key):FindFirstChild("Props")
+		if not props then props = Instance.new("Folder") props.Name, props.Parent = "Props", top(key) end -- Home has none of its own
 		for _, m in props:GetChildren() do if m:GetAttribute("IsWay") then m:Destroy() end end
 		local rng, taken = W.random(7000 + #key * 31 + key:byte(1)), {}
 		local near = key == "Home" and V(-34, 6, 36) or workspace.World[key]:GetAttribute("Shore")
 		for n, i in PLAN[key] do
-			local at = clearSpot(key, rng, near, i[2], i[3], GAP[i[1]], taken)
+			local at = clearSpot(key, rng, near, i[2], i[3], GAP[i[1]], taken, i[4])
 			if at then
 				local m = Instance.new("Model")
 				m.Name = "Way_" .. i[1]
 				m:SetAttribute("IsWay", true)
+				if REACH[i[1]] then moveOver(key, at, REACH[i[1]]) end
 				m.Parent = props
 				local face = (near - at) * V(1, 0, 1)
 				local cf = CFrame.lookAlong(at - V(0, 0.15, 0), face.Magnitude > 1 and face.Unit or V(0, 0, -1))

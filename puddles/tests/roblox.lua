@@ -408,7 +408,7 @@ function F.GetPartBoundsInRadius(_, at, r, params)
 		local set = boxes(f)
 		for gx = math.floor((at.X - r) / 12), math.floor((at.X + r) / 12) do for gz = math.floor((at.Z - r) / 12), math.floor((at.Z + r) / 12) do
 			for _, e in ipairs(set.grid[gx * 100000 + gz] or {}) do
-				if not seen[e] and (e[1]._p.CanCollide or not params.RespectCanCollide) then
+				if not seen[e] and (params.RespectCanCollide and e[1]._p.CanCollide or not params.RespectCanCollide and e[1]._p.CanQuery ~= false) then -- like Roblox: CanQuery off means a search doesn't find it
 					seen[e] = true
 					local l = e[2]:Inverse() * at
 					local q = V(math.max(0, math.abs(l.X) - e[3].X), math.max(0, math.abs(l.Y) - e[3].Y), math.max(0, math.abs(l.Z) - e[3].Z))
