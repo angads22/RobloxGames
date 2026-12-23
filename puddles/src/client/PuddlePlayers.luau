@@ -82,10 +82,7 @@ local function move(o)
 		if not wet then rig:hold(held) end
 		if rig.clip then rig.clipT = rig.clipLen end
 	else
-		if wet ~= (rig.inWater == true) then
-			rig.before = held
-			rig:swim(wet)
-		end
+		rig:swim(wet)
 		rig:shelter(open)
 		if swap and held and not wet then rig:redraw() elseif held ~= rig.held then rig:hold(held) end
 	end

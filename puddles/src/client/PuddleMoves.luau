@@ -353,7 +353,7 @@ function Body:follow(dt, act, c)
 	if at and at ~= self.moveAt then
 		self.moveAt = at
 		local m, t = MOVES[c:GetAttribute("Move")], max(0, time - at)
-		if m and not (m.time and t > m.time) then self:start(m, t) -- you may have come late
+		if m then self:start(m, t) -- you may have come late, so it can be over already
 		elseif self.now and self.now.name then self:stop() end
 	end
 	at = c:GetAttribute("FishAt")

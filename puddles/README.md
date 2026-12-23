@@ -70,7 +70,7 @@ Roblox only sends where somebody is, so every screen moves the arms and legs of 
 - **The server checks it.** `PoseServer` only lets through what exists and writes it on your character as attributes. Your umbrella and what you caught come straight from `PlayerSaves`, so nobody can show off with something that isn't theirs.
 - **The other screens move you.** There `PuddlePlayers` gives your figure the same `PuddleRig` and `PuddleMoves` as yours and hangs your umbrella on it. How fast you go and whether you're up in the air it sees by itself. Up to 50 studs from the camera that's every frame, up to 150 less and less often, further away you stay as you were.
 - A new state, move or umbrella needs nothing extra as long as it's in `PuddleRig` and `PoseServer`, in `MOVES` or in `UMBRELLAS` (both in `PuddleGoods`).
-- **Trying it alone:** `PuddlePlayers` moves everything that has the tag `PuddleBody` and those attributes, so in a playtest you can copy a figure and tag it.
+- **Trying it alone:** `PuddlePlayers` moves everything that has the tag `PuddleBody` and those attributes, so in a playtest you can copy your own figure on the server. Give the copy another name before you put it into `workspace`: whoever is called like you counts as you.
 - **What the others still don't see or hear:** the fish on your hook and the line to it, the waves behind your boat, your sounds. And it rains at different times on every screen, so your umbrella can be open while it's dry for them.
 
 ## The graphics menu
