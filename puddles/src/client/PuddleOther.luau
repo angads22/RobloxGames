@@ -151,16 +151,16 @@ function O.near(eye)
 end
 local function tend(d, from, now) -- d: see O.coast. from: the forest starts to grow around here
 	local far = Jungle.Q.from
-	if d > -far - 320 then
+	if d > -far - 80 then -- the home island stays free of it, whatever you chose
 		if ISLE.folder.Parent ~= root then ISLE.folder.Parent = root end
-	elseif d < -far - 420 and ISLE.folder.Parent then ISLE.folder.Parent = nil end
+	elseif d < -far - 180 and ISLE.folder.Parent then ISLE.folder.Parent = nil end
 	if not Jungle.awake() then
 		if d > -far then
 			Jungle.warm()
 			Jungle.start(from)
 			peek = now and now + 14 or nil
 		end
-	elseif d < -far - 220 then Jungle.stop() end
+	elseif d < -far - 110 then Jungle.stop() end
 	if d > -420 then Beasts.start(ISLE) elseif d < -640 then Beasts.stop() end
 end
 local shown = "all"
@@ -180,11 +180,8 @@ function O.update(dt, now, place, eye, char, extra)
 		local pos = char and char.PrimaryPart and char.PrimaryPart.Position or eye
 		Jungle.update(dt, now, eye, pos, O.behind and 0.025 or d < 0 and 0.003 or nil) -- at sea there's time, and the boat shouldn't stutter
 		Beasts.update(dt, now, eye, pos)
-		if O.behind or not Jungle.awake() then peek = nil
-		elseif peek then -- coming by boat there's no curtain: the same trick, too small to see
-			Jungle.prepare(workspace.CurrentCamera.CFrame, true)
-			if now > peek then peek = nil Jungle.reveal() end
-		end
+		if peek and (O.behind or now > peek or not Jungle.awake()) then peek = nil Jungle.reveal()
+		elseif peek then Jungle.prepare(workspace.CurrentCamera.CFrame, true) end -- coming by boat there's no curtain: the same trick, too small to see
 	end
 	if place and movers[place.key] then
 		for _, m in movers[place.key] do

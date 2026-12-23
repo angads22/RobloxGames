@@ -66,3 +66,12 @@ Random = {new = function(seed) return require(SS.WorldDef).random(seed or 7) end
 do local r0 = Random.new Random.new = function(s) local r = r0(s) r.NextUnitVector = function(q) local z, t = q:NextNumber(-1, 1), q:NextNumber(0, 6.28) local k = math.sqrt(1 - z * z) return V(k * math.cos(t), z, k * math.sin(t)) end return r end end
 
 workspace.Gravity = 196.2 workspace.Terrain.WaterColor = Color3.fromRGB(12, 84, 92) game:GetService("Lighting").ClockTime = 9.4
+do -- what the light is like in the place itself. The game mixes it with the light of the jungle
+	local L, T = game:GetService("Lighting"), workspace.Terrain
+	local function set(i, t) for k, v in pairs(t) do i[k] = v end end
+	local function add(class, name, t) local i = L:FindFirstChildOfClass(class) if not i then i = Instance.new(class) i.Name = name i.Parent = L end set(i, t) end
+	set(L, {Brightness = 3, OutdoorAmbient = Color3.fromRGB(124, 130, 144), EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 1, ShadowSoftness = 0.2, GlobalShadows = true})
+	set(T, {WaterTransparency = 0.2, WaterReflectance = 0.4, WaterWaveSize = 0.12, WaterWaveSpeed = 8})
+	add("Atmosphere", "Atmosphere", {Glare = 0, Offset = 0.1}) add("Sky", "Sky", {SunAngularSize = 11}) add("SunRaysEffect", "SunRays", {Enabled = true, Intensity = 0.05, Spread = 0.6}) add("BloomEffect", "Bloom", {Enabled = true, Intensity = 0.4, Size = 24, Threshold = 1.6})
+	add("ColorCorrectionEffect", "Grade", {Contrast = 0.04, Saturation = 0, TintColor = Color3.fromRGB(255, 250, 240)}) add("DepthOfFieldEffect", "Dof", {Enabled = false})
+end

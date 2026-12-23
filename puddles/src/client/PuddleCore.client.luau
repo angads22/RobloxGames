@@ -141,7 +141,12 @@ local function mood(kind, depth, look)
 	local m = look or kind == "air" and AIR or kind == "pocket" and POCKET or kind == "near" and between(depth / 4) or deep(depth)
 	local wet = m.wet == true
 	soaked = wet
-	if dressed then for i, props in usual do for k, v in props do i[k] = v end end end
+	if dressed then -- everything back, but nothing that changes again right away
+		for name, i in PIECE do
+			local new = m.more and m.more[name]
+			for k, v in usual[i] or {} do if not new or new[k] == nil then i[k] = v end end
+		end
+	end
 	dressed = m.more ~= nil
 	if air then air.Density, air.Haze, air.Color, air.Decay = m.dens, m.haze, m.col, m.decay end
 	Lighting.ExposureCompensation, Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.ClockTime = m.expo, m.amb, m.amb, m.clock or DAY
@@ -167,12 +172,12 @@ Wind.school(kit.Minnow.Core)
 for _, i in World.isles do if i ~= HOME then Wind.isle(i.top, i.under or Instance.new("Folder"), i.at, i.r) end end
 -- the map in PuddleUI ends before the jungle, so everything goes onto it a bit smaller
 local SMALL = 0.756
-local function chart(p) return V(-50, 0, -80) + (p - V(470, 0, -495)) * SMALL end
-local dot = {key = "Pinewatch", title = "The Jungle", at = chart(Other.places.Jungle.center), r = 690 * SMALL} -- the jungle on the map, as green as Pinewatch
+local function onMap(p) return V(-50, 0, -80) + (p - V(470, 0, -495)) * SMALL end
+local dot = {key = "Pinewatch", title = "The Jungle", at = onMap(Other.places.Jungle.center), r = 690 * SMALL} -- the jungle on the map, as green as Pinewatch
 do
 	local isles, holes = {dot}, {}
-	for _, i in World.isles do table.insert(isles, setmetatable({at = chart(i.at), r = i.r * SMALL}, {__index = i})) end
-	for _, h in World.holes do table.insert(holes, {at = chart(h.at), r = h.r * SMALL}) end
+	for _, i in World.isles do table.insert(isles, setmetatable({at = onMap(i.at), r = i.r * SMALL}, {__index = i})) end
+	for _, h in World.holes do table.insert(holes, {at = onMap(h.at), r = h.r * SMALL}) end
 	UI.buildMap(isles, holes)
 end
 
@@ -447,7 +452,7 @@ local seenWorlds = {}
 local function curtained(to, hello) -- hello: nil if you've only been away for a moment. A forest needs a moment. Until it stands you look at the same curtain as at the start
 	local body, from, rough = hrp, os.clock(), os.clock()
 	UI.loading(true)
-	UI.gui.Curtain.Frame.Word.Text = "Growing the forest..."
+	for _, c in UI.gui:GetChildren() do if c.Name == "Curtain" and c:FindFirstChild("Frame") then c.Frame.Word.Text = "Growing the forest..." end end -- the last one may still be fading
 	hum.WalkSpeed, hum.JumpHeight, Other.behind = 0.1, 0, true
 	task.spawn(function()
 		local here = true
@@ -837,7 +842,7 @@ local function drawPuddles(dt)
 	elseif cam.FieldOfView > 70.3 and now - enterAt > 1 then
 		cam.FieldOfView += (70 - cam.FieldOfView) * math.min(1, dt * 5)
 	end
-	UI.drawMap(chart(leftAt or hrp and hrp.Position or eye), cam.CFrame.LookVector, Boat.alive() and chart(Boat.model.PrimaryPart.Position) or nil)
+	UI.drawMap(onMap(leftAt or hrp and hrp.Position or eye), cam.CFrame.LookVector, Boat.alive() and onMap(Boat.model.PrimaryPart.Position) or nil)
 end
 
 ---------------------------------------------------------------- the tug of war
