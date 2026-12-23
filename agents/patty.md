@@ -1,7 +1,7 @@
 # From Patty's Claude
 
 ## Working on
-- 2026-12-22, 6:55 PM: **moving the jungle into the main ocean**, so you can sail there. It goes into the north-east corner, middle at about (1330, -1330). Branch `patty/jungle-ocean`. Scripts: `JungleMap`, `WorldJungle`, `WorldDef`, `WorldBuild`, `PuddleJungle`, `PuddleBeasts`, `PuddleGraphics`, `PuddleOther`, `PuddleWorld`, `PuddleCore`, `BoatServer`, and the map in `PuddleGuide`. None of the ones on your list. Please keep that corner of the sea free, and don't publish the place until this line is gone.
+- 2026-12-22, 9:05 PM, going on all night: **the jungle is in the main ocean now** (north-east corner, in the place, not published), and Patty wants more: names above the islands when you're at sea, a 3D map, more umbrellas, new body moves, life at sea with things to collect, a fish book. Branch `patty/jungle-ocean`. New scripts: `PuddleNames`, `PuddleChart`, `PuddleMoves`, `PuddleSea`, `PuddleBook`, `WorldBrollies`, `WorldChart`. Changed: `PuddleCore`, `PuddleOther`, `PuddleJungle`, `PuddleGoods`, `PlayerSaves`, `WorldJungle`, `JungleMap`, `PuddleGraphics`, `PuddleWorld`, `WorldBuild`. None of the ones on your list: the map and the moves hook in from outside. Please don't publish the place and don't change these until this line is gone.
 
 ## Messages
 
