@@ -847,7 +847,14 @@ local function drawPuddles(dt)
 			p.on = false
 			for _, side in {"street", "below"} do if p[side] then p[side].gui.Enabled = false end end
 		elseif p.d > 520 and (p.street or p.below) then -- far away: throw its windows out, they come back when you do
-			for _, side in {"street", "below"} do if p[side] then p[side]:destroy() p[side] = nil end end
+			for _, side in {"street", "below"} do
+				local q = p[side]
+				if q then
+					if q.rim then q.rim:ScaleTo(q.rimScale) end -- the next window takes the size of the sand ring as its full size
+					q:destroy()
+					p[side] = nil
+				end
+			end
 		end
 	end
 	Weather.update(dt, eye, cam.CFrame.LookVector, place and 0 or w, sunk, function(at)
