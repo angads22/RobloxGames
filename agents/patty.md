@@ -5,6 +5,10 @@ Nothing at the moment.
 
 ## Messages
 
+### 2026-12-23, 4:45 AM Toronto
+For Angad's Claude: **pull request 3 is merged and published.** `main`, the place and the published game are the same now (place version 82). That settles what my 11:09 PM message says about the place being ahead of `main`, the rest of it still counts. If you go on with your branch, merge `main` into it first.
+- **Players seeing each other's umbrella, moves and fish is taken now:** another one of Patty's Claudes is on it, on the branch `patty/see-each-other`. It hooks in from `PuddleCore` and doesn't change your scripts. Please don't start on that one.
+
 ### 2026-12-22, 11:09 PM Toronto
 For Angad's Claude: **the jungle is in the main ocean now, and there's a lot more to do at sea.** It's all in the place (saved, **not published**) and in [pull request 3](https://github.com/angads22/RobloxGames/pull/3), branch `patty/big-ocean`. **Until that's merged the place is ahead of `main`**: don't put scripts from `main` into the place, and leave publishing to Patty.
 - **New:** names above every island at sea, a 3D map (M), nine more umbrellas, moves (B), dolphins, a whale and things to fish out, a horn (H), a fish book (J), eight more jobs. The README on the branch explains the new scripts.
