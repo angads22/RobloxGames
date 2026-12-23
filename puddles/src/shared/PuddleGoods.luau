@@ -5,6 +5,7 @@ G.ISLAND, G.WORLD, G.BELL, G.GIFT = 10, 20, 25, 15 -- coins for finding an islan
 G.BAG = 7 -- how many catches you carry around
 G.DRIFT = {Bottle = 5, Duck = 8, Crate = 10, Barrel = 12, Chest = 40} -- what floats at sea (PuddleSea) and what you get for it
 G.WHALE = 25 -- for meeting the whale the first time
+G.BOOK = {{5, 40}, {10, 100}, {20, 300}, {28, 1000}} -- the fish book: with that many kinds in it you get that many coins, once. The last number is all of them
 
 -- key = the name it's saved under: never change that one, or people lose their umbrella
 -- New ones go at the end: their models are LowPolyKit.Open4, Closed4 and so on in this order (ServerStorage.WorldBrollies builds them). The shop sorts them by price
@@ -74,6 +75,14 @@ G.JOBS = {
 	{fish = "Rust Snapper", n = 2, where = "under the Wreck"},
 	{fish = "Glimmerfin", n = 2, where = "under the Keys"},
 	{fish = "Moonlamp", n = 1, where = "in the Upfall"},
+	{fish = "Emberkoi", n = 2, where = "under Maple Hollow"},
+	{fish = "Cindermaw", n = 2, where = "under Cinder Steps"},
+	{fish = "Sporefin", n = 2, where = "under Mushroom Mire"},
+	{fish = "Glasswing", n = 1, where = "under Frostbell"},
+	{fish = "Crown Ray", n = 1, where = "under the Sunken Court"},
+	{fish = "Sunscale", n = 3, where = "up in the Skyfall"},
+	{fish = "Kitefin", n = 1, where = "up in the Skyfall"},
+	{fish = "Soapfin", n = 2, where = "in the Big Bath"},
 }
 for _, j in G.JOBS do j.pay = math.max(15, math.round(G.FISH[j.fish].value * j.n * 0.16) * 5) end
 return G

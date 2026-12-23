@@ -575,6 +575,24 @@ function J.sea()
 	plate("Sea", X1, 3072, -3072, -1792) plate("Sea", X1, 3072, -1792, -512) plate("Sea", HALF, X1, Z1, -512) -- east and south
 	plate("Seam", X0 - 4, X0 + 10, Z0, -HALF) plate("Seam", X0, X1, Z0 - 4, Z0 + 10) plate("Seam", X1 - 10, X1 + 4, Z0, Z1) plate("Seam", HALF, X1, Z1 - 10, Z1 + 4)
 	plate("Seam", 1526, 1540, Z1, 0) plate("Seam", 0, X0, -1540, -1526) -- what's left of the two old ones
+	for _, p in far:GetChildren() do -- where the real water ends: a very flat roof over the edge. A strip shows its dark side when you look down from up high
+		if p.Name ~= "Seam" then continue end
+		local alongZ, off = p.Size.Z > p.Size.X, nil
+		local at = alongZ and p.Position.X or p.Position.Z
+		for e, o in alongZ and {[-HALF] = -1, [HALF] = 1, [X0] = -1, [X1] = 1} or {[-HALF] = -1, [HALF] = 1, [Z0] = -1, [Z1] = 1} do if math.abs(at + o * 3 - e) < 0.1 then off = o end end
+		if not off then continue end
+		local dir, len = alongZ and V(off, 0, 0) or V(0, 0, off), math.max(p.Size.X, p.Size.Z)
+		local edge = (alongZ and V(at, 0, p.Position.Z) or V(p.Position.X, 0, at)) + dir * 3
+		for _, h in {{-10, -0.14, 1, 0.12}, {1, 0.12, 15, -0.3}} do -- from the edge outwards: where, how high, to where, how high
+			local a, b = edge + dir * h[1] + V(0, h[2], 0), edge + dir * h[3] + V(0, h[4], 0)
+			local run = b - a
+			local up = run:Cross(alongZ and Vector3.zAxis or Vector3.xAxis).Unit
+			if up.Y < 0 then up = -up end
+			local half = p:Clone()
+			half.Size, half.CFrame, half.Parent = V(run.Magnitude, 0.4, len), CFrame.fromMatrix((a + b) / 2 - up * 0.2, run.Unit, up), far
+		end
+		p:Destroy()
+	end
 	return #far:GetChildren()
 end
 -- the way in from home: on the beach where you arrive, with its back against the rocks
@@ -638,7 +656,7 @@ function J.props()
 		if abs(d.X - px - 4) < 34 and d.Z > pz - 8 and d.Z < pz + 90 then r:Destroy() end
 	end
 	local drop = gate * C(0, 6, 22) -- far enough for the camera to stand in front of the gate, too
-	for k, v in {Title = "The Jungle", Note = "Follow the path to the camp. The water you came through takes you home", Center = AT, Drop = drop.Position, Face = V(-0.5, 0, -0.87), Bottom = AT.Y - 90, Level = AT.Y, Wild = true} do world:SetAttribute(k, v) end
+	for k, v in {Title = "The Jungle", Note = "Follow the path to the camp. The water gate there takes you home", Center = AT, Drop = drop.Position, Face = V(-0.5, 0, -0.87), Bottom = AT.Y - 90, Level = AT.Y, Wild = true} do world:SetAttribute(k, v) end
 	world.Parent = all
 	return n, #world:GetDescendants()
 end

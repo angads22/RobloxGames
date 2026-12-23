@@ -32,7 +32,7 @@ local Sound, World, Fish = get("PuddleSound"), get("PuddleWorld"), get("PuddleFi
 local Boat, Puppet, Guide = get("PuddleBoat"), get("PuddlePuppet"), get("PuddleGuide")
 local Other = get("PuddleOther")
 local Jobs = get("PuddleJobs")
-local New = {Names = get("PuddleNames"), Chart = get("PuddleChart"), Gear = get("PuddleGear"), Moves = get("PuddleMoves"), Sea = get("PuddleSea")} -- in one table: a script can only have 200 names of its own, and this one is nearly there
+local New = {Names = get("PuddleNames"), Chart = get("PuddleChart"), Gear = get("PuddleGear"), Moves = get("PuddleMoves"), Sea = get("PuddleSea"), Book = get("PuddleBook")} -- in one table: a script can only have 200 names of its own, and this one is nearly there
 local Town = script.Parent:FindFirstChild("PuddleTown") and get("PuddleTown")
 
 local CFG = {
@@ -180,6 +180,7 @@ do
 	table.insert(all, setmetatable({key = "Jungle", at = Other.places.Jungle.center, r = 660}, {__index = dot}))
 	New.Names.build(all)
 	New.Sea.build(World.isles, World.holes)
+	New.Book.build(World.isles)
 	local isles, holes = {dot}, {}
 	for _, i in World.isles do table.insert(isles, setmetatable({at = onMap(i.at), r = i.r * SMALL}, {__index = i})) end
 	for _, h in World.holes do table.insert(holes, {at = onMap(h.at), r = h.r * SMALL}) end
@@ -604,6 +605,7 @@ end
 local met = false
 Save.listen(function(s) -- its numbers always win over what this screen made of it
 	coins, rangIt = s.coins, s.done.bell == true
+	New.Book.learn(s)
 	for i, u in UMBRELLAS do
 		have[i] = s.umbrellas[u.key]
 		if u.key == s.umbrella and i ~= equipped then equip(i) end
