@@ -131,6 +131,10 @@ t('the old server comes back after the new one closed','''
 local a, b = SERVER(), SERVER() local p = a.join(5) STEP(0.5) a.say(p, "catch", "Stormray", 46) p.Parent = nil a.dead = true
 local q = b.join(5) STEP(14) b.say(q, "catch", "Stormray", 18) b.leave(q) STEP(1) check("new save", STORE.data.User_5.coins, 42)
 a.dead = false a.players.PlayerRemoving:Fire(p) STEP(2) check("late save refused", STORE.data.User_5.coins, 42)''')
+t('all the umbrellas','''
+STORE.data.User_6 = {coins = 9000, umbrellas = {Old = true}, umbrella = "Old", boats = {}, isles = {}, done = {tutorial = true}, bag = {}}
+local s = SERVER() local p = s.join(6) STEP(0.5) local left, a = 9000, nil for _, u in ipairs(GOODSLIST.UMBRELLAS) do left = left - u.price a = s.say(p, "umbrella", u.key) if a.coins ~= left or a.umbrella ~= u.key then check(u.key, a.coins .. " " .. a.umbrella, left .. " " .. u.key) end end check("bought each of them", a.coins, 9000 - 4670)
+s.leave(p) STEP(1) local s2 = SERVER() local q = s2.join(6) STEP(0.5) a = s2.say(q, "load") local n = 0 for _ in pairs(a.umbrellas) do n = n + 1 end check("all still there", n, 12) check("the last one in hand", a.umbrella, "Golden")''')
 t('it cannot be opened','''
 STORE.data.User_9 = {coins = 500, umbrellas = {Old = true}, umbrella = "Old", boats = {}, isles = {}, done = {tutorial = true}, bag = {}}
 local s = SERVER() STORE.fail = 99 local p = s.join(9) local got = s.ask(p, "load") local n = 0 while not got() and n < 60 do STEP(0.5) n = n + 0.5 end

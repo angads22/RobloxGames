@@ -32,7 +32,7 @@ local Sound, World, Fish = get("PuddleSound"), get("PuddleWorld"), get("PuddleFi
 local Boat, Puppet, Guide = get("PuddleBoat"), get("PuddlePuppet"), get("PuddleGuide")
 local Other = get("PuddleOther")
 local Jobs = get("PuddleJobs")
-local New = {Names = get("PuddleNames"), Chart = get("PuddleChart")} -- in one table: a script can only have 200 names of its own, and this one is nearly there
+local New = {Names = get("PuddleNames"), Chart = get("PuddleChart"), Gear = get("PuddleGear")} -- in one table: a script can only have 200 names of its own, and this one is nearly there
 local Town = script.Parent:FindFirstChild("PuddleTown") and get("PuddleTown")
 
 local CFG = {
@@ -205,6 +205,7 @@ local function equip(i) -- always builds a fresh umbrella and line, so nothing d
 	openU.Parent, stick.Parent = workspace, workspace
 	if rig then rig:setGear(openU, stick, a.CFrame, b.CFrame) end
 	a0.Position, a0.Parent, a1.Parent, line.Parent = V(0.4, stick.Size.Y / 2, 0), stick, stick, stick
+	New.Gear.dress(UMBRELLAS[i], openU, stick)
 	reflect()
 	breath = math.min(breath, lungs())
 	UI.umbrella(i)
@@ -243,6 +244,7 @@ UI.buildShop(UMBRELLAS, kit, function(i)
 	end
 	UI.refreshShop(UMBRELLAS, have, equipped, coins)
 end)
+New.Gear.shelf(UMBRELLAS)
 
 ---------------------------------------------------------------- boats and docks
 local dockAt = HOME
