@@ -18,10 +18,21 @@ end
 if not store then warn("Nothing is saved this time: " .. why) end
 
 ---------------------------------------------------------------- opening, writing and closing a save
+local function note(book, name, kg) -- one more of these for the fish book
+	if type(name) ~= "string" or not Goods.FISH[name] then return end
+	local b = book[name] or {n = 0, kg = 0}
+	b.n, b.kg = b.n + 1, math.max(b.kg, type(kg) == "number" and kg or 0)
+	book[name] = b
+end
 local function tidy(d) -- a brand-new player, or an older save with whatever is missing filled in
 	d = type(d) == "table" and d or {}
 	d.coins = type(d.coins) == "number" and math.max(0, math.floor(d.coins)) or 0
 	for _, k in {"umbrellas", "boats", "isles", "done", "bag", "look"} do if type(d[k]) ~= "table" then d[k] = {} end end
+	if type(d.book) ~= "table" then -- from before there was a fish book: at least what's in the bag is known
+		d.book = {}
+		for _, f in d.bag do if type(f) == "table" then note(d.book, f.name, f.kg) end end
+	end
+	for name, b in d.book do if type(b) ~= "table" or type(b.n) ~= "number" or type(b.kg) ~= "number" then d.book[name] = nil end end
 	local first = Goods.UMBRELLAS[1].key
 	d.umbrellas[first] = true
 	if not d.umbrellas[d.umbrella or ""] then d.umbrella = first end
@@ -119,6 +130,10 @@ function RULES.catch(p, name, kg)
 	pay(p, Goods.worth(k, kg))
 	table.insert(bag, 1, {name = name, kg = math.round(kg * 10) / 10})
 	if #bag > Goods.BAG then table.remove(bag) end
+	note(p.data.book, name, bag[1].kg)
+	local kinds = 0
+	for known in p.data.book do if Goods.FISH[known] then kinds += 1 end end
+	for _, g in Goods.BOOK do if kinds >= g[1] and once(p, "book" .. g[1]) then p.data.coins += g[2] end end
 	local job = p.data.job
 	if job and job.fish == name then
 		job.got += 1
@@ -221,7 +236,7 @@ ask.OnServerInvoke = function(player, what, ...)
 		if not ok then warn("PlayerSaves: " .. tostring(err)) end
 	end
 	local d = p.data
-	return {coins = d.coins, umbrella = d.umbrella, umbrellas = d.umbrellas, boats = d.boats, isles = d.isles, done = d.done, bag = d.bag, look = d.look, job = d.job, failed = p.failed}
+	return {coins = d.coins, umbrella = d.umbrella, umbrellas = d.umbrellas, boats = d.boats, isles = d.isles, done = d.done, bag = d.bag, book = d.book, look = d.look, job = d.job, failed = p.failed}
 end
 function Saves.hasBoat(player, key)
 	local p = live[player]
