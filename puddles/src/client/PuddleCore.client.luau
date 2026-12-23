@@ -791,8 +791,9 @@ end
 local buildAt = 0
 local function window(p, side)
 	local up = side == "street"
-	local part, v = up and p.up or p.down, p.isle.view
-	p[side] = Portal.new({part = part, side = up and 1 or -1, content = up and {v.down, v.reef} or {v.up}, offset = V(0, -100 - 2 * part.Position.Y, 0), rim = up and p.rimUp or p.rimDown,
+	local part, v, rim = up and p.up or p.down, p.isle.view, up and p.rimUp or p.rimDown
+	rim.WorldPivot = CFrame.new(part.Position) -- the ring of sand shrinks towards the water, not towards the ground. Or the window's corners stick out of a small puddle
+	p[side] = Portal.new({part = part, side = up and 1 or -1, content = up and {v.down, v.reef} or {v.up}, offset = V(0, -100 - 2 * part.Position.Y, 0), rim = rim,
 		water = up and rgb(46, 142, 190) or rgb(150, 206, 238), ambient = up and rgb(150, 178, 190) or rgb(165, 170, 180), light = V(-0.5, up and 1 or -1, -0.35)})
 	if up and char and rig then p.street:setMe(char, {openU, stick}) end
 end
