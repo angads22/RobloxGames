@@ -30,6 +30,15 @@ for _, n in ipairs({"Puddle Perch", "Lanternfish", "Duskfin", "Glassfin", "Storm
 	for s = -1, 1, 2 do part(m, "Eye", V(0.2, 0.5, 0.5), C(s * 0.68, 0.3, -1.1), rgb(30, 40, 60)) end
 	m.Parent = kit
 end
+do -- a stand-in for the small world on the map: one block for each piece
+	local f = Instance.new("Folder") f.Name = "MapKit"
+	for i, n in ipairs({"Home", "Town", "Pinewatch", "Maple", "Bonesand", "Cinder", "Mire", "Frostbell", "Court", "Wreck", "Keys", "Jungle", "Sea", "Hole", "Rose", "Cloud", "You", "Arrow", "Boat"}) do
+		local m = Instance.new("Model") m.Name = n m._p.WorldPivot = C()
+		part(m, "Piece", n == "Sea" and V(200, 2, 200) or n == "Jungle" and V(80, 20, 80) or i < 12 and V(30, 6, 30) or V(4, 1, 4), C(0, n == "Sea" and -1 or 1, 0), rgb(60 + i * 8, 200 - i * 6, 120))
+		m.Parent = f
+	end
+	f.Parent = RS
+end
 print("boat log", require(SS.WorldBoats).all())
 print("boats", RS.Boats and #RS.Boats:GetChildren(), "frog", kit:FindFirstChild("Plop") ~= nil)
 do local F = require(SS.TownFolk) local ok, e = pcall(F.canopy) print("canopy", ok, e) KITAUTO = kit._auto kit._auto = nil local ok2, e2 = pcall(F.all) print("folk", ok2, tostring(e2):sub(1, 200)) end
