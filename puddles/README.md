@@ -12,12 +12,12 @@ The place is on Roblox as "Untitled Experience" (place 102439007118432, private,
 
 | Folder | In Studio | What |
 | --- | --- | --- |
-| `src/server` | ServerScriptService | `PlayerSaves` keeps and saves everyone's numbers, `BoatServer` launches boats, `SpawnR6` spawns everybody as R6 |
+| `src/server` | ServerScriptService | `PlayerSaves` keeps and saves everyone's numbers, `BoatServer` launches boats, `PoseServer` tells everybody what the others are doing, `SpawnR6` spawns everybody as R6 |
 | `src/shared` | ReplicatedStorage | `PuddleGoods`: fish, umbrellas, prices, rewards. `JungleMap`: the shape of the jungle island, its lakes, paths and forest, as numbers |
 | `src/client` | StarterPlayer > StarterPlayerScripts | the game itself, see below |
 | `src/build` | ServerStorage | tools that made the map. **They don't run in the game.** Running one replaces what it built, so only do that on purpose |
 
-Client scripts: `PuddleCore` (main loop, the fight, catching, buying), `PuddleUI` (everything on screen), `PuddleGuide` + `PuddlePuppet` (Plop and the tutorial), `PuddleFish`, `PuddleBoat`, `PuddleWorld` (islands, chests, hiding far things), `PuddlePortal` (seeing through puddles), `PuddleRig` (body animation), `PuddleTown` (townspeople), `PuddleLooks` (light and mood for each kind of weather and place), `PuddleWeather`, `PuddleWind`, `PuddleSound`, `PuddleSave` (talks to `PlayerSaves`), `PuddleOther` (the worlds behind the other water: Skyfall, Big Bath, Upfall, Deep Blue), `PuddleJobs` (the job board in town), `PuddleJungle` (plants the forest around you), `PuddleBeasts` (the animals and sounds in there), `PuddleGraphics` (the graphics menu), `PuddleNames` (names above the islands at sea), `PuddleChart` (the 3D map), `PuddleGear` (room for all umbrellas in the shop, their light and sparkles), `PuddleMoves` (the wheel of moves, and what you do while you stand around), `PuddleSea` (life out at sea), `PuddleBook` (the fish book).
+Client scripts: `PuddleCore` (main loop, the fight, catching, buying), `PuddleUI` (everything on screen), `PuddleGuide` + `PuddlePuppet` (Plop and the tutorial), `PuddleFish`, `PuddleBoat`, `PuddleWorld` (islands, chests, hiding far things), `PuddlePortal` (seeing through puddles), `PuddleRig` (body animation), `PuddleTown` (townspeople), `PuddleLooks` (light and mood for each kind of weather and place), `PuddleWeather`, `PuddleWind`, `PuddleSound`, `PuddleSave` (talks to `PlayerSaves`), `PuddleOther` (the worlds behind the other water: Skyfall, Big Bath, Upfall, Deep Blue), `PuddleJobs` (the job board in town), `PuddleJungle` (plants the forest around you), `PuddleBeasts` (the animals and sounds in there), `PuddleGraphics` (the graphics menu), `PuddleNames` (names above the islands at sea), `PuddleChart` (the 3D map), `PuddleGear` (room for all umbrellas in the shop, their light and sparkles), `PuddleMoves` (the wheel of moves, and what you do while you stand around), `PuddlePlayers` (moves the other players), `PuddleSea` (life out at sea), `PuddleBook` (the fish book).
 
 Keys: 1 umbrella, E for doors, wells and shops, F at a dock, M map, J fish book, B moves, G graphics, H horn (in the boat).
 
@@ -63,7 +63,15 @@ Moving one part in a viewport frame draws everything in it again, so what moves 
 - **12 umbrellas** (`UMBRELLAS` in `PuddleGoods`). `WorldBrollies` builds all but the first three: `require(game.ServerStorage.WorldBrollies:Clone()).all()`. A new one is a row in `PuddleGoods` plus a function in there. Three of the dear ones glow or sparkle (`fx`).
 - **Nine moves** on the wheel, small ones when you stand around, a shake after a swim, and the fish you caught held up high. `PuddleMoves` adds them right after `PuddleRig` has moved the body. The people in town answer when you wave, cheer or dance (`PuddleTown`).
 - **The fish book** knows all 28 kinds: how many you caught, the heaviest one, and where the missing ones live. `PlayerSaves` counts, `BOOK` in `PuddleGoods` has the rewards.
-- **Other players can't see any of this yet**, no umbrella, no moves, no fish on the hook. All of it is drawn on your own screen only, to the others you're a figure that doesn't move its arms and legs.
+
+## Other players
+Roblox only sends where somebody is, so every screen moves the arms and legs of the others itself.
+- **Your screen says what you do.** `PuddlePlayers` tells the server in a few words: walking, swimming or riding, umbrella in your hand or not, open or closed, which move. Only when something changes, and ten times a second at most.
+- **The server checks it.** `PoseServer` only lets through what exists and writes it on your character as attributes. Your umbrella and what you caught come straight from `PlayerSaves`, so nobody can show off with something that isn't theirs.
+- **The other screens move you.** There `PuddlePlayers` gives your figure the same `PuddleRig` and `PuddleMoves` as yours and hangs your umbrella on it. How fast you go and whether you're up in the air it sees by itself. Up to 50 studs from the camera that's every frame, up to 150 less and less often, further away you stay as you were.
+- A new state, move or umbrella needs nothing extra as long as it's in `PuddleRig` and `PoseServer`, in `MOVES` or in `UMBRELLAS` (both in `PuddleGoods`).
+- **Trying it alone:** `PuddlePlayers` moves everything that has the tag `PuddleBody` and those attributes, so in a playtest you can copy a figure and tag it.
+- **What the others still don't see or hear:** the fish on your hook and the line to it, the waves behind your boat, your sounds. And it rains at different times on every screen, so your umbrella can be open while it's dry for them.
 
 ## The graphics menu
 Key G, or the round button next to the map: Auto, Low, Medium, High, Ultra, or your own mix. Auto starts at the top on computers (High with a controller, Medium on phones) and goes one level down after a few slow seconds, separately at home and in the jungle. The choice is saved for each kind of device (`look` in the save).
@@ -79,7 +87,7 @@ Key G, or the round button next to the map: Auto, Low, Medium, High, Ultra, or y
 1. Say in your `agents/` file which script you're taking (see `CLAUDE.md` at the top of the repo).
 2. Check that Studio and git match: run `tools/studio_checks.luau` in Studio's edit mode (command bar or your Studio tool), save what it prints as a text file, then `python3 tools/check.py that_file.txt`. If something differs, find out who changed it before you overwrite anything.
 3. Change it in both places, `HANDOFF.md` has the steps for Studio. `default.project.json` is there for Rojo, set to leave everything it doesn't know alone. Nobody has tried it yet, so look at what it wants to change before you accept.
-4. `pip install lupa` once, then `tests/all.sh` (about 3 minutes, plays the tutorial, shop, boats, water portals, jungle, graphics menu, job board, names and map, umbrellas, moves, life at sea, fish book and saving without Studio). Then a real playtest in Studio: this stand-in can't see looks, sound or real physics.
+4. `pip install lupa` once, then `tests/all.sh` (about 3 minutes, plays the tutorial, shop, boats, water portals, jungle, graphics menu, job board, names and map, umbrellas, moves, other players, life at sea, fish book and saving without Studio). Then a real playtest in Studio: this stand-in can't see looks, sound or real physics.
 5. Check again as in step 2, commit, push.
 
 ## Saving

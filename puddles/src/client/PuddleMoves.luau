@@ -1,8 +1,9 @@
 -- Moves: a wheel full of them (B, or the little figure next to the graphics button), small ones when you just stand there,
 -- a good shake when you come out of the water, and the fish you've caught held up high.
+-- The other players do the same moves on your screen: PuddlePlayers has a M.body for each of them.
 -- PuddleRig moves the body. This adds its part right after it, so PuddleRig doesn't have to know. Angles as in there: degrees, pitch + = a limb swings forward,
 -- roll + = the right arm swings outward, Root pitch + = leaning back. A joint that a move doesn't mention keeps doing what it did.
-local M = {name = nil} -- name: the move from the wheel you're doing right now
+local M = {name = nil, count = 0} -- name: the move from the wheel you're doing right now. count: how many you've started so far
 local V, C, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, cos, abs, max, min, clamp, floor, PI = math.sin, math.cos, math.abs, math.max, math.min, math.clamp, math.floor, math.pi
 local D, TAU = PI / 180, PI * 2
@@ -180,7 +181,8 @@ local MOVES = {
 		end
 	end},
 }
-local ORDER = {"Wave", "Cheer", "Dance", "Robot", "Flip", "Twirl", "Sit", "Nap", "Flop"}
+local ORDER = require(RS:WaitForChild("PuddleGoods")).MOVES
+for name, m in MOVES do m.name = name end
 local LITTLE = { -- what you do when nothing happens. They leave the right arm alone, that's where the umbrella is
 	{time = 3.4, play = function(b, _, k) -- who's there?
 		put(b, "Head", 2 * hill(k), 50 * sin(k * TAU))
@@ -238,174 +240,235 @@ local TROPHY = {time = 2.5, walks = true, afloat = true, play = function(b, t, _
 	end
 end}
 
----------------------------------------------------------------- putting them on the body
-local body, want, own = nil, false, nil -- the rig / should the umbrella be open? / how PuddleRig opens it
-local now, t, after = nil, 0, nil -- the move / for how long / what to do with the umbrella afterwards: true = back in your hand, false = back on your back
-local buf, val, from, W, warm = blank(), blank(), blank(), {}, {} -- what the move says / what you see / what you saw when it began / how much of it, for each joint
-local info = {land = false, going = false, air = 0, tilt = 0, low = 0}
-local still, bored, wet, drip = 0, 9, false, 0
-local spin = 0
-local prize
-
-local function finish(mine) -- mine: you've reached for the umbrella yourself, so leave it alone
-	local m = now
-	now, M.name, still, bored = nil, nil, 0, rng:NextNumber(7, 14)
-	if m.open then body:shelter(want) end
-	if after ~= nil and not mine then
-		if body.inWater then body.before = after else body:hold(after) end
-	end
-	after = nil
+---------------------------------------------------------------- putting them on a body
+-- You have one of these and so has everybody else you can see. It only shows a move. Which one it is gets decided further down: by you, or for the others on their own screens
+local Body, all = {}, {}
+Body.__index = Body
+function M.body(rig, where) -- where: what they hold up goes in there
+	local b = setmetatable({rig = rig, where = where, t = 0, age = 0, -- how long they've been at it / how long on your screen
+		buf = blank(), val = blank(), from = blank(), W = {}, warm = {}, -- what the move says / what you see / what you saw when it began / how much of it, for each joint
+		info = {land = false, going = false, air = 0, tilt = 0, low = 0}, still = 0, bored = 9, wet = false, drip = 0, spin = 0}, Body)
+	for _, j in JOINTS do b.W[j] = 0 end
+	all[b] = true
+	return b
 end
-local function start(m, name)
-	if now then if now.free and m.free then now = nil else finish() end end
+function Body:start(m, t)
 	for _, j in JOINTS do
-		warm[j] = (W[j] or 0) > 0.05
-		for i = 1, 6 do from[j][i] = val[j][i] end
+		self.warm[j] = self.W[j] > 0.05
+		for i = 1, 6 do self.from[j][i] = self.val[j][i] end
 	end
-	now, t, M.name = m, 0, name
-	if m.free and body.held then
-		after = true
-		body:hold(false)
-	elseif m.open then
-		if not body.held then after = false end
-		body:shelter(want)
-		body:hold(true)
+	self.now, self.t, self.age = m, t or 0, 0
+end
+function Body:stop() self.now, self.still, self.bored = nil, 0, rng:NextNumber(7, 14) end
+function Body:drop()
+	if self.prize then self.prize.m:Destroy() end
+	self.prize = nil
+end
+function Body:lift(kind) -- a fish, for TROPHY
+	self:drop()
+	self.prize = {m = Fish.body(kind, 2.6), ray = kind.model == "Stormray"}
+	for _, l in self.prize.m:GetDescendants() do if l:IsA("Light") then l:Destroy() end end
+	self.prize.m.Parent = self.where
+end
+function Body:gone()
+	all[self] = nil
+	self:drop()
+	if self.zzz then self.zzz.gui:Destroy() end
+end
+function Body:feel(dt, act, going)
+	local i = self.info
+	i.land, i.going = act.mode == "land" and not act.fly, going
+	i.air = act.grounded and 0 or i.air + dt
+	if i.land then
+		if self.wet then self.wet, self.drip = false, 3 end
+		self.drip = max(0, self.drip - dt)
+	else
+		self.wet = act.mode ~= "sit"
 	end
 end
-local function can(m) return info.land and info.air < 0.2 or m.afloat end
-function M.play(name) -- once more to stop
-	local m = MOVES[name]
-	if not body or not m then return end
-	if now == m then finish() elseif can(m) then start(m, name) else Sound.play("bonk", {volume = 0.3, pitch = 1.4}) end
+function Body:idle(dt, quiet) -- just standing there. Is it time for something small?
+	local i = self.info
+	if not i.land or i.air > 0 or i.going then self.still = 0 return nil end
+	self.still += dt
+	if self.drip > 0 and self.drip < 2.65 then
+		self.drip = 0
+		return SHAKE
+	end
+	return self.still > self.bored and not quiet and LITTLE[rng:NextInteger(1, #LITTLE)] or nil
 end
-function M.caught(kind) -- hold it up
-	if prize then prize.m:Destroy() end
-	prize = {m = Fish.body(kind, 2.6), ray = kind.model == "Stormray"}
-	for _, l in prize.m:GetDescendants() do if l:IsA("Light") then l:Destroy() end end
-	prize.m.Parent = workspace
-	if body then start(TROPHY) end
-end
-local function drop()
-	if not prize then return end
-	prize.m:Destroy()
-	prize = nil
-	Sound.play("pop", {pitch = 0.8, volume = 0.7}) -- into the bag
-end
-
-local function write(rig, j, w)
-	local a, b, p = rig.out[j], val[j], rig.joints[j]
+local function write(rig, j, b, w)
+	local a, p = rig.out[j], rig.joints[j]
 	local q = {}
 	for i = 1, 6 do q[i] = a[i] + (b[i] - a[i]) * w end
 	p.motor.Transform = p.into * C(q[4], q[5], q[6]) * A(q[1] * D, q[2] * D, q[3] * D) * p.out
 end
-local function adopt(rig) -- a new body
-	body, now, M.name, after, spin, wet, drip = rig, nil, nil, nil, 0, false, 0
-	own = rig.shelter
-	rig.shelter = function(self, on) -- to twirl it, it has to be open
-		want = on
-		own(self, on or now ~= nil and now.open == true)
-	end
-	for _, j in JOINTS do W[j] = 0 end
-	drop()
-end
--- every frame, right after rig:update. quiet: you're busy with something else, so no fooling around
-function M.update(dt, rig, act, hum, hrp, quiet)
-	if rig ~= body then adopt(rig) end
-	local flat = V(act.vel.X, 0, act.vel.Z).Magnitude
-	info.land, info.going = act.mode == "land" and not act.fly, hum.MoveDirection.Magnitude > 0.05 or flat > 4
-	info.air = act.grounded and 0 or info.air + dt
-	if info.land then
-		if wet then wet, drip = false, 3 end
-		drip = max(0, drip - dt)
-	else
-		wet = act.mode ~= "sit"
-	end
-	if now then
-		local m = now
-		if m.free and rig.held or m.open and not rig.held then finish(true) -- you've taken it out or put it away
-		elseif not can(m) or info.going and not m.walks or m.time and t >= m.time then finish() end
-	end
-	if not now then
-		if info.land and info.air == 0 and not info.going then
-			still += dt
-			if drip > 0 and drip < 2.65 then
-				drip = 0
-				start(SHAKE)
-			elseif still > bored and not quiet then
-				start(LITTLE[rng:NextInteger(1, #LITTLE)])
-			end
-		else
-			still = 0
-		end
-	end
-
+function Body:pose(dt, loud) -- right after rig:update. loud: with everything around it, that's only for you
+	local rig, m, info, W, buf = self.rig, self.now, self.info, self.W, self.buf
 	wipe(buf)
-	if now then
-		local was = t
-		t += dt
-		if now.fx then now.fx(t, was, hrp.Position) end
-		now.play(buf, t, now.time and min(t / now.time, 1) or 0, info)
-		if now.lies then -- flat on the ground, also on a slope
-			local hit = workspace:Raycast(hrp.Position, V(0, -7, 0), Fish.query)
+	if m then
+		local was, at = self.t, rig.hrp.Position
+		self.t += dt
+		self.age += dt
+		if loud and m.fx then m.fx(self.t, was, at) end
+		m.play(buf, self.t, m.time and min(self.t / m.time, 1) or 0, info)
+		if m.lies then -- flat on the ground, also on a slope
+			local hit = workspace:Raycast(at, V(0, -7, 0), Fish.query)
 			local k = min(1, dt * 8)
-			info.tilt += ((hit and math.asin(clamp(hit.Normal:Dot(hrp.CFrame.LookVector), -0.7, 0.7)) / D or 0) - info.tilt) * k
+			info.tilt += ((hit and math.asin(clamp(hit.Normal:Dot(rig.hrp.CFrame.LookVector), -0.7, 0.7)) / D or 0) - info.tilt) * k
 			info.low += ((hit and clamp(hit.Distance - 3, -1, 1) or 0) - info.low) * k
 			put(buf, "Root", -info.tilt, 0, 0, 0, -info.low)
 		else
 			info.tilt, info.low = 0, 0
 		end
 	end
-	local q, slide = 1 - math.exp(-dt * 13), ease(t / 0.24)
+	local q, slide = 1 - math.exp(-dt * 13), ease(self.age / 0.24)
 	for _, j in JOINTS do
 		local goal = buf.on[j] and 1 or 0
 		if j == "RArm" then goal *= (1 - clamp(rig.G.a, 0, 1)) * (1 - clamp(rig.wet.x, 0, 1)) end -- it belongs to the umbrella
 		W[j] += (goal - W[j]) * q
 		if buf.on[j] then
-			local a, b, c = from[j], buf[j], val[j]
-			for i = 1, 6 do c[i] = warm[j] and a[i] + (b[i] - a[i]) * slide or b[i] end
+			local a, b, c = self.from[j], buf[j], self.val[j]
+			for i = 1, 6 do c[i] = self.warm[j] and a[i] + (b[i] - a[i]) * slide or b[i] end
 		elseif W[j] < 0.004 then
 			W[j] = 0
 		end
-		if W[j] > 0 then write(rig, j, W[j]) end
+		if W[j] > 0 then write(rig, j, self.val[j], W[j]) end
 	end
 
 	-- the twirl
-	if now and now.open then spin += dt * TAU * 0.8 * ease(t / 1.5)
-	elseif spin ~= 0 then -- on to where it started
-		local stop = math.ceil(spin / TAU - 0.02) * TAU
-		spin += (stop - spin) * min(1, dt * 7)
-		if stop - spin < 0.02 then spin = 0 end
+	if m and m.open then self.spin += dt * TAU * 0.8 * ease(self.t / 1.5)
+	elseif self.spin ~= 0 then -- on to where it started
+		local stop = math.ceil(self.spin / TAU - 0.02) * TAU
+		self.spin += (stop - self.spin) * min(1, dt * 7)
+		if stop - self.spin < 0.02 then self.spin = 0 end
 	end
-	if spin ~= 0 and rig.shownOpen then rig.openHold.Transform *= A(0, spin, 0) end
-	if prize and now ~= TROPHY then drop() end
+	if self.spin ~= 0 and rig.shownOpen then rig.openHold.Transform *= A(0, self.spin, 0) end
+	if self.prize and m ~= TROPHY then self:drop() end
+end
+-- Somebody else. What they do from the wheel and what they've caught stands on their character c (PoseServer), with the time it began. The small things aren't worth telling, every screen makes up its own
+function Body:follow(dt, act, c)
+	self:feel(dt, act, V(act.vel.X, 0, act.vel.Z).Magnitude > 4)
+	local time, i = workspace:GetServerTimeNow(), self.info
+	local at = c:GetAttribute("MoveAt")
+	if at and at ~= self.moveAt then
+		self.moveAt = at
+		local m, t = MOVES[c:GetAttribute("Move")], max(0, time - at)
+		if m and not (m.time and t > m.time) then self:start(m, t) -- you may have come late
+		elseif self.now and self.now.name then self:stop() end
+	end
+	at = c:GetAttribute("FishAt")
+	if at and at ~= self.fishAt then
+		self.fishAt = at
+		local kind, t = Fish.KINDS[c:GetAttribute("Fish")], max(0, time - at)
+		if kind and t < TROPHY.time - 0.5 then
+			self:lift(kind)
+			self:start(TROPHY, t)
+		end
+	end
+	local m = self.now
+	if m and (m.time and self.t >= m.time or not m.name and m ~= TROPHY and (i.going or not i.land or i.air > 0.2)) then self:stop() end
+	if not self.now then
+		local small = self:idle(dt)
+		if small then self:start(small) end
+	end
+	self:pose(dt)
+end
+
+---------------------------------------------------------------- what you do
+local me, want, own, after = nil, false, nil, nil -- your body / should the umbrella be open? / how PuddleRig opens it / what to do with the umbrella afterwards: true = back in your hand, false = back on your back
+local function finish(mine) -- mine: you've reached for the umbrella yourself, so leave it alone
+	local m, rig = me.now, me.rig
+	me:stop()
+	M.name = nil
+	if m.open then rig:shelter(want) end
+	if after ~= nil and not mine then
+		if rig.inWater then rig.before = after else rig:hold(after) end
+	end
+	after = nil
+end
+local function start(m)
+	local rig = me.rig
+	if me.now then if me.now.free and m.free then me.now = nil else finish() end end
+	me:start(m)
+	M.name = m.name
+	if m.name then M.count += 1 end
+	if m.free and rig.held then
+		after = true
+		rig:hold(false)
+	elseif m.open then
+		if not rig.held then after = false end
+		rig:shelter(want)
+		rig:hold(true)
+	end
+end
+local function can(m) return me.info.land and me.info.air < 0.2 or m.afloat end
+function M.play(name) -- once more to stop
+	local m = MOVES[name]
+	if not me or not m then return end
+	if me.now == m then finish() elseif can(m) then start(m) else Sound.play("bonk", {volume = 0.3, pitch = 1.4}) end
+end
+function M.caught(kind) -- hold it up
+	if not me then return end
+	me:lift(kind)
+	start(TROPHY)
+end
+local function adopt(rig) -- a new body
+	if me then me:gone() end
+	me, after, M.name = M.body(rig, workspace), nil, nil
+	own = rig.shelter
+	rig.shelter = function(self, on) -- to twirl it, it has to be open
+		want = on
+		own(self, on or me.now ~= nil and me.now.open == true)
+	end
+end
+-- every frame, right after rig:update. quiet: you're busy with something else, so no fooling around
+function M.update(dt, rig, act, hum, hrp, quiet)
+	if not me or rig ~= me.rig then adopt(rig) end
+	me:feel(dt, act, hum.MoveDirection.Magnitude > 0.05 or V(act.vel.X, 0, act.vel.Z).Magnitude > 4)
+	local m = me.now
+	if m then
+		if m.free and rig.held or m.open and not rig.held then finish(true) -- you've taken it out or put it away
+		elseif not can(m) or me.info.going and not m.walks or m.time and me.t >= m.time then finish() end
+	end
+	if not me.now then
+		local small = me:idle(dt, quiet)
+		if small then start(small) end
+	end
+	local fish = me.prize
+	me:pose(dt, true)
+	if fish and not me.prize then Sound.play("pop", {pitch = 0.8, volume = 0.7}) end -- into the bag
 end
 
 ---------------------------------------------------------------- the fish in your hand, and the z z z
-local zzz = Instance.new("BillboardGui")
-zzz.Name, zzz.Size, zzz.StudsOffsetWorldSpace, zzz.LightInfluence, zzz.Enabled, zzz.ResetOnSpawn, zzz.MaxDistance = "Zzz", UDim2.fromOffset(120, 120), V(0, 2.6, 0), 0, false, false, 120
-zzz.Parent = UI.gui.Parent
-local letters = {}
-for i = 1, 3 do letters[i] = UI.text(zzz, {Text = "z", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(40, 40), FontFace = UI.SIGN, TextSize = 24}, 2) end
+local function snore(b)
+	local g, letters = Instance.new("BillboardGui"), {}
+	g.Name, g.Size, g.StudsOffsetWorldSpace, g.LightInfluence, g.Enabled, g.ResetOnSpawn, g.MaxDistance = "Zzz", UDim2.fromOffset(120, 120), V(0, 2.6, 0), 0, false, false, 120
+	g.Adornee, g.Parent = b.rig.char:FindFirstChild("Head"), UI.gui.Parent
+	for i = 1, 3 do letters[i] = UI.text(g, {Text = "z", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(40, 40), FontFace = UI.SIGN, TextSize = 24}, 2) end
+	b.zzz = {gui = g, letters = letters}
+end
 RunService.PreRender:Connect(function()
-	if prize and body and body.torso.Parent then
-		local arm = body.char:FindFirstChild("Left Arm")
+	for b in all do
+		local rig, t = b.rig, b.t
+		local arm = b.prize and rig.torso.Parent and rig.char:FindFirstChild("Left Arm")
 		if arm then
 			local k = ease((t - TROPHY.time + 0.25) / 0.25) -- at the end it goes into the bag
 			local at = (arm.CFrame * C(0, -1.2, 0)).Position + V(0, 0.75, 0)
-			at = at:Lerp(body.torso.Position, k)
-			Fish.pose(prize.m, CFrame.lookAlong(at, -body.hrp.CFrame.RightVector) * A(0, 0, 0.12 * sin(t * 13)), t * 2.2, prize.ray)
+			at = at:Lerp(rig.torso.Position, k)
+			Fish.pose(b.prize.m, CFrame.lookAlong(at, -rig.hrp.CFrame.RightVector) * A(0, 0, 0.12 * sin(t * 13)), t * 2.2, b.prize.ray)
 		end
-	end
-	local on = now == MOVES.Nap and body ~= nil and t > 0.8
-	if zzz.Enabled ~= on then zzz.Enabled, zzz.Adornee = on, on and body.char:FindFirstChild("Head") or nil end
-	if on then
-		for i, l in letters do
-			local u = (t * 0.32 + i / 3) % 1
-			l.Position, l.TextSize = UDim2.fromScale(0.4 + 0.35 * u + 0.05 * sin(t * 2 + i), 1 - 0.85 * u), 14 + 20 * u
-			local gone = max(ease((u - 0.65) / 0.35), 1 - ease(u / 0.15))
-			l.TextTransparency = gone
-			local line = l:FindFirstChildOfClass("UIStroke")
-			if line then line.Transparency = gone end
+		local on = b.now == MOVES.Nap and t > 0.8
+		if on and not b.zzz then snore(b) end
+		if b.zzz then b.zzz.gui.Enabled = on end
+		if on then
+			for i, l in b.zzz.letters do
+				local u = (t * 0.32 + i / 3) % 1
+				l.Position, l.TextSize = UDim2.fromScale(0.4 + 0.35 * u + 0.05 * sin(t * 2 + i), 1 - 0.85 * u), 14 + 20 * u
+				local gone = max(ease((u - 0.65) / 0.35), 1 - ease(u / 0.15))
+				l.TextTransparency = gone
+				local line = l:FindFirstChildOfClass("UIStroke")
+				if line then line.Transparency = gone end
+			end
 		end
 	end
 end)

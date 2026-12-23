@@ -1,4 +1,4 @@
--- PUDDLES: the main script. Boats and savings live on the server, everything else runs on your own screen (single player for now).
+-- PUDDLES: the main script. Boats and savings live on the server, everything else runs on your own screen. The other players are in PuddlePlayers.
 -- Every kind of water is a way into another world: puddles lead under the island, the rest is in PuddleOther (built by ServerStorage.WorldOther).
 -- Where to change things: fish, umbrellas and rewards = ReplicatedStorage.PuddleGoods, saving = ServerScriptService.PlayerSaves, boats = PuddleBoat, sounds = PuddleSound, what Plop says = PuddleGuide,
 -- islands = ServerStorage.WorldIsles (build tool). Numbers for the feel of the game are right below.
@@ -32,7 +32,7 @@ local Sound, World, Fish = get("PuddleSound"), get("PuddleWorld"), get("PuddleFi
 local Boat, Puppet, Guide = get("PuddleBoat"), get("PuddlePuppet"), get("PuddleGuide")
 local Other = get("PuddleOther")
 local Jobs = get("PuddleJobs")
-local New = {Names = get("PuddleNames"), Chart = get("PuddleChart"), Gear = get("PuddleGear"), Moves = get("PuddleMoves"), Sea = get("PuddleSea"), Book = get("PuddleBook")} -- in one table: a script can only have 200 names of its own, and this one is nearly there
+local New = {Names = get("PuddleNames"), Chart = get("PuddleChart"), Gear = get("PuddleGear"), Moves = get("PuddleMoves"), Players = get("PuddlePlayers"), Sea = get("PuddleSea"), Book = get("PuddleBook")} -- in one table: a script can only have 200 names of its own, and this one is nearly there
 local Town = script.Parent:FindFirstChild("PuddleTown") and get("PuddleTown")
 
 local CFG = {
@@ -1235,6 +1235,7 @@ local function step(dt)
 		act.aim = hooked and (hooked.pos - hrp.Position).Unit or nil
 		rig:update(dt, act)
 		New.Moves.update(dt, rig, act, hum, hrp, Guide.active or UI.anyOpen() ~= nil)
+		New.Players.tell(rig, act)
 		local k = math.floor(rig.stride / math.pi)
 		if k ~= lastStep then
 			lastStep = k

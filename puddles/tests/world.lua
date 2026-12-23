@@ -66,6 +66,11 @@ METHODS({
 		task.wait(LAG or 0.1)
 		return PLAIN(a, "answer")
 	end,
+	FireServer = function(r, ...) -- a moment later, and only plain things arrive
+		local a, n = {...}, select("#", ...)
+		for i = 1, n do PLAIN(a[i], "message") end
+		task.delay(LAG or 0.05, function() r.OnServerEvent:Fire(PLAYER, table.unpack(a, 1, n)) end)
+	end,
 	SetNetworkOwner = function() end, PreloadAsync = function() end, IsLoaded = function() return true end, SetStateEnabled = function() end,
 	GetState = function(h) return h._state or Enum.HumanoidStateType.Running end,
 	ChangeState = function() end, GetAppliedDescription = function() end, LoadAnimation = function() return {} end,
