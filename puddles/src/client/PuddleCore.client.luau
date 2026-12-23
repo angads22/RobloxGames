@@ -32,6 +32,7 @@ local Sound, World, Fish = get("PuddleSound"), get("PuddleWorld"), get("PuddleFi
 local Boat, Puppet, Guide = get("PuddleBoat"), get("PuddlePuppet"), get("PuddleGuide")
 local Other = get("PuddleOther")
 local Jobs = get("PuddleJobs")
+local New = {Names = get("PuddleNames")} -- in one table: a script can only have 200 names of its own, and this one is nearly there
 local Town = script.Parent:FindFirstChild("PuddleTown") and get("PuddleTown")
 
 local CFG = {
@@ -175,6 +176,9 @@ local SMALL = 0.756
 local function onMap(p) return V(-50, 0, -80) + (p - V(470, 0, -495)) * SMALL end
 local dot = {key = "Pinewatch", title = "The Jungle", at = onMap(Other.places.Jungle.center), r = 690 * SMALL} -- the jungle on the map, as green as Pinewatch
 do
+	local all = table.clone(World.isles)
+	table.insert(all, setmetatable({key = "Jungle", at = Other.places.Jungle.center, r = 660}, {__index = dot}))
+	New.Names.build(all)
 	local isles, holes = {dot}, {}
 	for _, i in World.isles do table.insert(isles, setmetatable({at = onMap(i.at), r = i.r * SMALL}, {__index = i})) end
 	for _, h in World.holes do table.insert(holes, {at = onMap(h.at), r = h.r * SMALL}) end
@@ -842,6 +846,7 @@ local function drawPuddles(dt)
 	elseif cam.FieldOfView > 70.3 and now - enterAt > 1 then
 		cam.FieldOfView += (70 - cam.FieldOfView) * math.min(1, dt * 5)
 	end
+	New.Names.update(dt, Boat.riding or place == JUNGLE and inSea and Other.coast(eye) < -10)
 	UI.drawMap(onMap(leftAt or hrp and hrp.Position or eye), cam.CFrame.LookVector, Boat.alive() and onMap(Boat.model.PrimaryPart.Position) or nil)
 end
 

@@ -346,6 +346,7 @@ function P.prepare(view, tiny) -- true: the forest stands. tiny: there is no cur
 	if not samples then
 		samples = {}
 		for _, n in EACH do
+			if tiny and kit[n]:FindFirstChildWhichIsA("Bone", true) then continue end -- skin on bones keeps its size: a black elephant right in front of you
 			local p = kit[n]:Clone()
 			p.Size *= (tiny and 0.02 or 1.5) / max(p.Size.X, p.Size.Y, p.Size.Z)
 			p.CastShadow, p.Parent = false, folder
