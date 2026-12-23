@@ -1,6 +1,6 @@
 # Puddles (working title)
 
-Rain fills puddles. Jump into one and you're in an upside-down underwater world. Hook a creature with your umbrella, tire it out, swim up through a puddle with it, earn coins. Buy umbrellas and boats, find 11 islands, dive for chests and into blue holes. Plop the frog shows new players how it works.
+Rain fills puddles. Jump into one and you're in an upside-down underwater world. Hook a creature with your umbrella, tire it out, swim up through a puddle with it, earn coins. Buy umbrellas and boats, find 12 islands, race dolphins, fill the fish book, dive for chests and into blue holes. Plop the frog shows new players how it works.
 
 ## Where things live
 | | Where | In git? |
@@ -17,7 +17,9 @@ The place is on Roblox as "Untitled Experience" (place 102439007118432, private,
 | `src/client` | StarterPlayer > StarterPlayerScripts | the game itself, see below |
 | `src/build` | ServerStorage | tools that made the map. **They don't run in the game.** Running one replaces what it built, so only do that on purpose |
 
-Client scripts: `PuddleCore` (main loop, the fight, catching, buying), `PuddleUI` (everything on screen), `PuddleGuide` + `PuddlePuppet` (Plop and the tutorial), `PuddleFish`, `PuddleBoat`, `PuddleWorld` (islands, chests, hiding far things), `PuddlePortal` (seeing through puddles), `PuddleRig` (body animation), `PuddleTown` (townspeople), `PuddleLooks` (light and mood for each kind of weather and place), `PuddleWeather`, `PuddleWind`, `PuddleSound`, `PuddleSave` (talks to `PlayerSaves`), `PuddleOther` (the worlds behind the other water: Skyfall, Big Bath, Upfall, Deep Blue), `PuddleJobs` (the job board in town), `PuddleJungle` (plants the forest around you), `PuddleBeasts` (the animals and sounds in there), `PuddleGraphics` (the graphics menu).
+Client scripts: `PuddleCore` (main loop, the fight, catching, buying), `PuddleUI` (everything on screen), `PuddleGuide` + `PuddlePuppet` (Plop and the tutorial), `PuddleFish`, `PuddleBoat`, `PuddleWorld` (islands, chests, hiding far things), `PuddlePortal` (seeing through puddles), `PuddleRig` (body animation), `PuddleTown` (townspeople), `PuddleLooks` (light and mood for each kind of weather and place), `PuddleWeather`, `PuddleWind`, `PuddleSound`, `PuddleSave` (talks to `PlayerSaves`), `PuddleOther` (the worlds behind the other water: Skyfall, Big Bath, Upfall, Deep Blue), `PuddleJobs` (the job board in town), `PuddleJungle` (plants the forest around you), `PuddleBeasts` (the animals and sounds in there), `PuddleGraphics` (the graphics menu), `PuddleNames` (names above the islands at sea), `PuddleChart` (the 3D map), `PuddleGear` (room for all umbrellas in the shop, their light and sparkles), `PuddleMoves` (the wheel of moves, and what you do while you stand around), `PuddleSea` (life out at sea), `PuddleBook` (the fish book).
+
+Keys: 1 umbrella, E for doors, wells and shops, F at a dock, M map, J fish book, B moves, G graphics, H horn (in the boat).
 
 `WorldOther` builds those worlds, the ways in and the job board: `require(game.ServerStorage.WorldOther:Clone()).all()`, or only `.ways()` or `.board()`.
 
@@ -42,10 +44,26 @@ A large island in the north-east corner of the main ocean, middle at (1300, 0, -
 - The forest isn't in the place. `PuddleJungle` plants it around you on your own screen, always the same one. `PuddleOther` starts and stops it.
 - **There's no border you'd notice.** `PuddleOther` measures how far the coast is (`O.coast`, negative = out at sea) and everything follows from that: the forest and the animals wake up, the light of home turns into the light of the jungle (`O.near`), rain and clouds fade. From 120 studs off the coast its own rules count (`border` in `PuddleCore`): you can swim, and lakes stand at many heights. Go 150 studs out and it's the home sea again.
 - Through the gate a curtain ("Growing the forest...") stays up until everything has been drawn once, 12 seconds at most. Without it the trees are white at first and the game stutters. By boat there's no curtain: the forest grows while you're still far away, a little in each frame.
-- Boats turn around at 1440 (`PuddleBoat`), so you can't sail around its north and east side. The map in `PuddleUI` ends there too: `onMap` in `PuddleCore` draws everything a bit smaller, so the jungle fits on it.
+- Boats turn around at 1440 (`PuddleBoat`), so you can't sail around its north and east side. `onMap` in `PuddleCore` hands everything to the map a bit smaller, so the jungle fits on it.
 - To move the island: `JungleMap.AT`, and `X0, X1, Z0, Z1` in `WorldJungle`. If `WorldBuild` writes the sea in that corner again, run `.ground()` afterwards.
 - If `JungleMap.forest` changes, build the ground again too: moss, leaves and grass follow the trees.
 - `tools/studio_jungle.luau` has helpers for working on it in Studio, `tools/jungle_map.py` draws the map as a picture. `tools/pull.py` fetches scripts out of Studio into git.
+
+## Out at sea
+- **Names.** While you sail, every island has its name and how far it is above it, also the ones you haven't found yet. Pick one on the map, "Show me the way", and its name turns gold and stays at the edge of the screen until you're there. Names step aside for each other and for the big words in the middle.
+- **Life.** Dolphins race the boat, a whale comes up now and then (honk at it), and there are ducks, crates, barrels, chests and letters in bottles to sail over. All of it is only on your own screen. The coins come from the server, which has its own limits (`DRIFT` and `WHALE` in `PuddleGoods`, `drift` and `whale` in `PlayerSaves`).
+- The models are ours: `WorldSealife` builds them into `LowPolyKit`.
+
+## The map
+`PuddleChart` puts a small 3D world where `PuddleUI` has its flat map. The models are in `ReplicatedStorage.MapKit`. **After changing an island build them again**: `require(game.ServerStorage.WorldChart:Clone()).all()` measures every island from above and sets small trees and houses on it. Without the kit you get the flat map.
+
+Moving one part in a viewport frame draws everything in it again, so what moves (you, your boat, the way) is in a frame of its own.
+
+## Umbrellas, moves and the fish book
+- **12 umbrellas** (`UMBRELLAS` in `PuddleGoods`). `WorldBrollies` builds all but the first three: `require(game.ServerStorage.WorldBrollies:Clone()).all()`. A new one is a row in `PuddleGoods` plus a function in there. Three of the dear ones glow or sparkle (`fx`).
+- **Nine moves** on the wheel, small ones when you stand around, a shake after a swim, and the fish you caught held up high. `PuddleMoves` adds them right after `PuddleRig` has moved the body. The people in town answer when you wave, cheer or dance (`PuddleTown`).
+- **The fish book** knows all 28 kinds: how many you caught, the heaviest one, and where the missing ones live. `PlayerSaves` counts, `BOOK` in `PuddleGoods` has the rewards.
+- **Other players can't see any of this yet**, no umbrella, no moves, no fish on the hook. All of it is drawn on your own screen only, to the others you're a figure that doesn't move its arms and legs.
 
 ## The graphics menu
 Key G, or the round button next to the map: Auto, Low, Medium, High, Ultra, or your own mix. Auto starts at the top on computers (High with a controller, Medium on phones) and goes one level down after a few slow seconds, separately at home and in the jungle. The choice is saved for each kind of device (`look` in the save).
@@ -61,7 +79,7 @@ Key G, or the round button next to the map: Auto, Low, Medium, High, Ultra, or y
 1. Say in your `agents/` file which script you're taking (see `CLAUDE.md` at the top of the repo).
 2. Check that Studio and git match: run `tools/studio_checks.luau` in Studio's edit mode (command bar or your Studio tool), save what it prints as a text file, then `python3 tools/check.py that_file.txt`. If something differs, find out who changed it before you overwrite anything.
 3. Change it in both places, `HANDOFF.md` has the steps for Studio. `default.project.json` is there for Rojo, set to leave everything it doesn't know alone. Nobody has tried it yet, so look at what it wants to change before you accept.
-4. `pip install lupa` once, then `tests/all.sh` (about 3 minutes, plays the tutorial, shop, boats, water portals, jungle, graphics menu, job board and saving without Studio). Then a real playtest in Studio: this stand-in can't see looks, sound or real physics.
+4. `pip install lupa` once, then `tests/all.sh` (about 3 minutes, plays the tutorial, shop, boats, water portals, jungle, graphics menu, job board, names and map, umbrellas, moves, life at sea, fish book and saving without Studio). Then a real playtest in Studio: this stand-in can't see looks, sound or real physics.
 5. Check again as in step 2, commit, push.
 
 ## Saving
