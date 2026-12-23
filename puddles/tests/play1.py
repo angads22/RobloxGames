@@ -1,7 +1,13 @@
 from play import *
+import run
+L.globals().REALBODY=run.REALBODY
 x('''
 local Rig = {} Rig.__index = Rig
-function Rig.new(c) return setmetatable({held = false, kick = 0, stride = 0, char = c}, Rig) end
+function Rig.new(c)
+	local r = setmetatable({held = false, kick = 0, stride = 0, char = c, torso = c.Torso, hrp = c.HumanoidRootPart, G = {a = 0}, wet = {x = 0}, out = {}, joints = {}}, Rig)
+	for _, j in ipairs({"Root", "Head", "RArm", "LArm", "RLeg", "LLeg"}) do r.out[j], r.joints[j] = {0, 0, 0, 0, 0, 0}, {motor = {}, into = CFrame.new(), out = CFrame.new()} end
+	return r
+end
 function Rig:hold(on) self.held = on end
 function Rig:update(dt, act) self.kick = self.kick + dt * 6 * act.speed self.stride = self.stride + dt * 8 * act.speed self.mode = act.mode end
 function Rig:swim() end function Rig:shelter() end function Rig:cut() end function Rig:setGear() end function Rig:bump() end function Rig:redraw() end
@@ -12,7 +18,7 @@ local function asked(k) JUNGLE.calls[k] = (JUNGLE.calls[k] or 0) + 1 end
 local plants = setmetatable({Q = {}, prepare = function(view, tiny) asked(tiny and "tiny" or "prepare") return JUNGLE.ready end, awake = function() return JUNGLE.on end, stands = function() return JUNGLE.on and JUNGLE.ready end,
 	start = function() asked("start") JUNGLE.on = true end, stop = function() asked("stop") JUNGLE.on = false end}, {__index = function(t, k) local f = function() JUNGLE.calls[k] = (JUNGLE.calls[k] or 0) + 1 end rawset(t, k, f) return f end})
 JUNGLE.Q = plants.Q
-STUBS = {PuddleRig = Rig, PuddleSound = snd, PuddleJungle = plants}
+STUBS = {PuddleRig = not REALBODY and Rig or nil, PuddleSound = snd, PuddleJungle = plants}
 local s = Instance.new("Script") s.Name = "BoatServer" s.Parent = game:GetService("ServerScriptService")
 require(s)
 PLAYER.Character = BODY(Vector3.new(-34, 9, 36))

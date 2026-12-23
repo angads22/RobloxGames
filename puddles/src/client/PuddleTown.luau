@@ -24,6 +24,11 @@ local PEOPLE = {
 	{kit = "Dab", ring = 2.6, size = 0.68, note = 9, pic = "splash", say = {"Quack! I mean... hi!", "Last one in!", "Wait for me!"}},
 }
 local HAND = C(1.04, 1.05, 0) * A(rad(-72), 0, 0) -- keeps an umbrella upright in a raised hand
+local REPLY = { -- what they say when you do one of your moves next to them (see PuddleMoves)
+	Wave = {"Hello, hello!", "Hi there!", "Lovely to see you!"}, Cheer = {"Hooray!", "What are we cheering for?"}, Dance = {"I know this one!", "Nice moves!", "Everybody dance!"},
+	Robot = {"Beep boop!", "Is it... a machine?"}, Flip = {"WOW! Do it again!", "How do you DO that?"}, Twirl = {"Very elegant!", "Mind my hat!"},
+	Sit = {"Long day, huh?", "Mind the wet bench!"}, Nap = {"Shhh! Sleeping!", "Right here? Really?"}, Flop = {"Is that a FISH?", "Quick! Get some water!"},
+}
 
 local shown, bubble, talker, talkUntil, nextTalk = false, nil, nil, 0, 0
 local function wake()
@@ -65,19 +70,40 @@ local function sleep()
 	if bubble then bubble.gui.Enabled = false end
 end
 local function hush() talker = nil bubble.gui.Enabled = false end
-local function chat(p, now, raining)
-	p.line = p.line % #p.say + 1
+local function chat(p, now, raining, words)
+	if not words then p.line = p.line % #p.say + 1 end
 	talker, talkUntil, p.quiet = p, now + 3.4, now + 9
 	bubble.gui.Adornee = p.who.root
 	bubble.gui.StudsOffsetWorldSpace = V(0, (p.cover and raining and 5.4 or 3.7) * (p.size or 1), 0)
 	bubble.gui.Enabled = true
-	bubble.set(p.say[p.line], p.pic)
+	bubble.set(words or p.say[p.line], not words and p.pic or nil)
 	p.who.talk = 0.9
 	if not p.who.holding then p.who.gesture = "wave" task.delay(1.5, function() if p.who.gesture == "wave" then p.who.gesture = "idle" end end) end
 	local n = p.note
 	Sound.tune({n, n + 3, n + 1, n + 5}, 0.075, 0.45) -- everyone has their own little voice
 end
 
+local CLOSE = 26 -- from here they see what you're doing
+local function react(move, now, raining)
+	local best
+	for _, p in PEOPLE do
+		if p.near and p.near < CLOSE then
+			if not best or p.near < best.near then best = p end
+			local w, g = p.who, move == "Wave" and "wave" or (move == "Cheer" or move == "Flip") and "cheer" or nil
+			if g and not w.holding then
+				task.delay(rng:NextNumber(0.2, 0.6), function()
+					w.gesture = g
+					task.wait(1.9)
+					if w.gesture == g then w.gesture = "idle" end
+				end)
+			end
+		end
+	end
+	if best then
+		chat(best, now, raining, REPLY[move][rng:NextInteger(1, #REPLY[move])])
+		nextTalk = now + 5
+	end
+end
 local function walk(p, dt)
 	local w = p.who
 	p.wait -= dt
@@ -123,9 +149,10 @@ if isle then
 	end
 end
 local angle, rang, ringing = 0, true, 99
+local seen -- the move you were doing a moment ago
 local TAU = math.pi * 2
 
--- sky = {rain, storm, dry, gap, out = you're above water, busy = don't talk to me now}
+-- sky = {rain, storm, dry, gap, out = you're above water, move = what you're doing, busy = don't talk to me now}
 function Town.update(dt, now, pos, sky)
 	if not isle then return end
 	local away = isle.away or 999
@@ -152,9 +179,14 @@ function Town.update(dt, now, pos, sky)
 			f.p.CFrame = T * C(20.9 + f.t * 0.5, 12.2 - 12.4 * f.t ^ 1.5, f.z)
 		end
 	end
+	if sky.move ~= seen then
+		seen = sky.move
+		if shown and seen and REPLY[seen] and sky.out and not sky.busy then react(seen, now, raining) end
+	end
 	if not shown then return end
 
 	local best, bestD
+	local party = (seen == "Dance" or seen == "Robot") and sky.out and not sky.busy
 	for _, p in PEOPLE do
 		local w = p.who
 		local d = (w.pos - pos).Magnitude
@@ -165,7 +197,11 @@ function Town.update(dt, now, pos, sky)
 			if p.cover.Parent ~= (raining and w.model or nil) then p.cover.Parent = raining and w.model or nil end
 		end
 		local reach = p.at and 15 or 11
-		if d < reach and not (sky.busy or not sky.out) then
+		if party and d < CLOSE and not w.hop then -- they join in
+			w.goal, w.watch = nil, pos + V(0, 1.5, 0)
+			w:turn(pos)
+			if not w.move then w:act("dance") end
+		elseif d < reach and not (sky.busy or not sky.out) then
 			if not bestD or d < bestD then best, bestD = p, d end
 			w.watch = pos + V(0, 1.5, 0)
 			if p.route and talker == p then w.goal = nil w:turn(pos) else if p.route or p.ring then walk(p, dt) else w:turn(pos) end end

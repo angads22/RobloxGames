@@ -81,6 +81,11 @@ function BODY(at)
 	local m = Instance.new("Model") m.Name = "Tester"
 	local h = part(m, "HumanoidRootPart", V(2, 2, 1), C(at)) h.Transparency = 1 h.Anchored = false h.AssemblyLinearVelocity = V(0, 0, 0)
 	for _, n in ipairs({"Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"}) do part(m, n, V(1, 2, 1), C(at)) end
+	for _, j in ipairs({{"RootJoint", h, "Torso", C(0, 0, 0), C(0, 0, 0)}, {"Neck", "Torso", "Head", C(0, 1, 0), C(0, -0.5, 0)}, {"Right Shoulder", "Torso", "Right Arm", C(1, 0.5, 0), C(-0.5, 0.5, 0)}, {"Left Shoulder", "Torso", "Left Arm", C(-1, 0.5, 0), C(0.5, 0.5, 0)},
+		{"Right Hip", "Torso", "Right Leg", C(1, -1, 0), C(0.5, 1, 0)}, {"Left Hip", "Torso", "Left Leg", C(-1, -1, 0), C(-0.5, 1, 0)}}) do
+		local a = type(j[2]) == "string" and m[j[2]] or j[2]
+		local k = Instance.new("Motor6D") k.Name, k.Part0, k.Part1, k.C0, k.C1, k.Transform, k.Parent = j[1], a, m[j[3]], j[4], j[5], C(0, 0, 0), a
+	end
 	m.PrimaryPart = h
 	local hum = Instance.new("Humanoid") hum.FloorMaterial = Enum.Material.Air hum.JumpHeight = 7.2 hum.MoveDirection = V(0, 0, 0) hum.Jump = false hum.Parent = m
 	m.Parent = workspace
