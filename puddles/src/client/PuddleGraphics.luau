@@ -9,7 +9,7 @@ local UI, Jungle, Save = get("PuddleUI"), get("PuddleJungle"), get("PuddleSave")
 local U, U2, V2, LEFT, WHITE = UDim2.fromOffset, UDim2.new, Vector2.new, Enum.TextXAlignment.Left, Color3.new(1, 1, 1)
 
 ---------------------------------------------------------------- what there is to choose
-local FAR = {{45, 260, 90, 280}, {80, 330, 140, 450}, {120, 430, 200, 750}, {170, 540, 200, 1050}} -- studs: trees with every leaf, simpler trees (after that only pictures of trees), puddles you can look into, how far off its coast the jungle's forest shows up
+local FAR = {{45, 260, 90, 280}, {80, 330, 140, 450}, {120, 430, 200, 750}, {170, 540, 200, 900}} -- studs: trees with every leaf, simpler trees (after that only pictures of trees), puddles you can look into, how far off its coast the jungle's forest shows up
 local PLANTS = {{60, 34, 0.5}, {100, 56, 0.75}, {170, 85, 1}, {215, 115, 1}} -- studs: bushes, ferns and flowers. And the share of them that grows
 local LEVELS = {
 	{name = "Low", note = "For old phones and slow computers", far = 1, plants = 1, shade = false, glow = false, sway = false, dust = false},

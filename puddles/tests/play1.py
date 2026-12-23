@@ -7,8 +7,10 @@ function Rig:update(dt, act) self.kick = self.kick + dt * 6 * act.speed self.str
 function Rig:swim() end function Rig:shelter() end function Rig:cut() end function Rig:setGear() end function Rig:bump() end function Rig:redraw() end
 SAID = {}
 local snd = setmetatable({scale = function(k) return k end, play = function(n) COUNT = COUNT or {} COUNT[n] = (COUNT[n] or 0) + 1 end}, {__index = function(t, k) local f = function() end rawset(t, k, f) return f end})
-JUNGLE = {ready = true, calls = {}} -- the plants. A test says when the forest stands, and can look at what was asked for
-local plants = setmetatable({Q = {}, prepare = function() JUNGLE.calls.prepare = (JUNGLE.calls.prepare or 0) + 1 return JUNGLE.ready end}, {__index = function(t, k) local f = function() JUNGLE.calls[k] = (JUNGLE.calls[k] or 0) + 1 end rawset(t, k, f) return f end})
+JUNGLE = {ready = true, calls = {}, on = false} -- the plants. A test says when the forest stands, and can look at what was asked for
+local function asked(k) JUNGLE.calls[k] = (JUNGLE.calls[k] or 0) + 1 end
+local plants = setmetatable({Q = {}, prepare = function(view, tiny) asked(tiny and "tiny" or "prepare") return JUNGLE.ready end, awake = function() return JUNGLE.on end, stands = function() return JUNGLE.on and JUNGLE.ready end,
+	start = function() asked("start") JUNGLE.on = true end, stop = function() asked("stop") JUNGLE.on = false end}, {__index = function(t, k) local f = function() JUNGLE.calls[k] = (JUNGLE.calls[k] or 0) + 1 end rawset(t, k, f) return f end})
 JUNGLE.Q = plants.Q
 STUBS = {PuddleRig = Rig, PuddleSound = snd, PuddleJungle = plants}
 local s = Instance.new("Script") s.Name = "BoatServer" s.Parent = game:GetService("ServerScriptService")
