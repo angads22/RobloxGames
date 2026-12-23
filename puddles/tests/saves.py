@@ -135,6 +135,12 @@ t('all the umbrellas','''
 STORE.data.User_6 = {coins = 9000, umbrellas = {Old = true}, umbrella = "Old", boats = {}, isles = {}, done = {tutorial = true}, bag = {}}
 local s = SERVER() local p = s.join(6) STEP(0.5) local left, a = 9000, nil for _, u in ipairs(GOODSLIST.UMBRELLAS) do left = left - u.price a = s.say(p, "umbrella", u.key) if a.coins ~= left or a.umbrella ~= u.key then check(u.key, a.coins .. " " .. a.umbrella, left .. " " .. u.key) end end check("bought each of them", a.coins, 9000 - 4670)
 s.leave(p) STEP(1) local s2 = SERVER() local q = s2.join(6) STEP(0.5) a = s2.say(q, "load") local n = 0 for _ in pairs(a.umbrellas) do n = n + 1 end check("all still there", n, 12) check("the last one in hand", a.umbrella, "Golden")''')
+t('things from the sea','''
+local s = SERVER() local p = s.join(12) STEP(0.5) local at = V(300, 0, 200) p.root.Position = V(330, 6, 210) local G, coins = GOODSLIST.DRIFT, 0
+for _, w in ipairs({"Bottle", "Crate", "Barrel", "Duck", "Chest", "Bottle"}) do coins = coins + G[w] check(w, s.say(p, "drift", at, w).coins, coins) end
+check("that was plenty for now", s.say(p, "drift", at, "Barrel").coins, coins) STEP(10) coins = coins + G.Barrel check("ten seconds later", s.say(p, "drift", at, "Barrel").coins, coins) STEP(20) check("one chest a minute", s.say(p, "drift", at, "Chest").coins, coins) STEP(45) coins = coins + G.Chest check("the next chest", s.say(p, "drift", at, "Chest").coins, coins)
+STEP(30) for i, w in ipairs({{V(900, 0, 200), "Duck"}, {V(300, 60, 200), "Duck"}, {at, "Whale"}, {at, 5}, {"here", "Duck"}, {at}, {}}) do check("not for number " .. i, s.say(p, "drift", w[1], w[2]).coins, coins) end check("still fine after that", s.say(p, "drift", at, "Duck").coins, coins + G.Duck)
+coins = coins + G.Duck + GOODSLIST.WHALE check("met the whale", s.say(p, "whale").coins, coins) check("only the first time counts", s.say(p, "whale").coins, coins)''')
 t('it cannot be opened','''
 STORE.data.User_9 = {coins = 500, umbrellas = {Old = true}, umbrella = "Old", boats = {}, isles = {}, done = {tutorial = true}, bag = {}}
 local s = SERVER() STORE.fail = 99 local p = s.join(9) local got = s.ask(p, "load") local n = 0 while not got() and n < 60 do STEP(0.5) n = n + 0.5 end

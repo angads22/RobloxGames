@@ -32,7 +32,7 @@ local Sound, World, Fish = get("PuddleSound"), get("PuddleWorld"), get("PuddleFi
 local Boat, Puppet, Guide = get("PuddleBoat"), get("PuddlePuppet"), get("PuddleGuide")
 local Other = get("PuddleOther")
 local Jobs = get("PuddleJobs")
-local New = {Names = get("PuddleNames"), Chart = get("PuddleChart"), Gear = get("PuddleGear"), Moves = get("PuddleMoves")} -- in one table: a script can only have 200 names of its own, and this one is nearly there
+local New = {Names = get("PuddleNames"), Chart = get("PuddleChart"), Gear = get("PuddleGear"), Moves = get("PuddleMoves"), Sea = get("PuddleSea")} -- in one table: a script can only have 200 names of its own, and this one is nearly there
 local Town = script.Parent:FindFirstChild("PuddleTown") and get("PuddleTown")
 
 local CFG = {
@@ -179,6 +179,7 @@ do
 	local all = table.clone(World.isles)
 	table.insert(all, setmetatable({key = "Jungle", at = Other.places.Jungle.center, r = 660}, {__index = dot}))
 	New.Names.build(all)
+	New.Sea.build(World.isles, World.holes)
 	local isles, holes = {dot}, {}
 	for _, i in World.isles do table.insert(isles, setmetatable({at = onMap(i.at), r = i.r * SMALL}, {__index = i})) end
 	for _, h in World.holes do table.insert(holes, {at = onMap(h.at), r = h.r * SMALL}) end
@@ -345,6 +346,23 @@ World.onChest = function(worth, at)
 	Sound.play("creak", {pitch = 0.8})
 	task.delay(0.25, Sound.play, "sparkle")
 	Sound.tune({0, 4, 7, 12, 16}, 0.09)
+end
+
+New.Sea.onFind = function(name, at) -- something from the sea
+	coins += Goods.DRIFT[name]
+	Save.tell("drift", at, name)
+	showBag()
+	if name == "Bottle" then New.Sea.letter() else UI.shout("+" .. Goods.DRIFT[name] .. " coins!", rgb(255, 222, 120)) end
+	Sound.play(name == "Duck" and "frog" or "plank", {pitch = name == "Duck" and 2.4 or 1})
+	if name == "Chest" then task.delay(0.3, Sound.play, "sparkle") end
+	Sound.tune(name == "Chest" and {0, 4, 7, 12, 16} or {4, 9, 12}, 0.09, 0.8)
+end
+New.Sea.onWhale = function()
+	coins += Goods.WHALE
+	Save.tell("whale")
+	showBag()
+	UI.shout("You met the whale! +" .. Goods.WHALE .. " coins", rgb(150, 214, 250))
+	Sound.tune({0, 7, 12, 16, 19}, 0.13)
 end
 
 ---------------------------------------------------------------- letting go, and crossing between the worlds
@@ -597,6 +615,7 @@ Save.listen(function(s) -- its numbers always win over what this screen made of 
 		Graphics.load(s.look)
 		for _, i in World.isles do i.seen = i.seen or s.isles[i.key] end
 		for key in s.done do if key:sub(1, 6) == "world_" then seenWorlds[key:sub(7)] = true end end
+		New.Sea.met = s.done.whale == true
 		dot.seen = seenWorlds.Jungle
 		for n = #s.bag, 1, -1 do
 			local k = Fish.KINDS[s.bag[n].name]
@@ -850,6 +869,12 @@ local function drawPuddles(dt)
 		cam.FieldOfView += (70 - cam.FieldOfView) * math.min(1, dt * 5)
 	end
 	New.Names.update(dt, Boat.riding or place == JUNGLE and inSea and Other.coast(eye) < -10, state == "street" or place == JUNGLE)
+	do -- dolphins, the whale, and what floats around
+		local i, b = New.Sea.info, Boat.alive() and Boat.model.PrimaryPart or nil
+		i.on, i.riding, i.hull, i.speed = (state == "street" or place == JUNGLE) and not Guide.active and hrp ~= nil, Boat.riding, b, math.abs(Boat.speed or 0)
+		i.wide, i.long, i.me, i.look = b and b.Size.X or 6, Boat.kind and Boat.kind.length or 16, hrp and hrp.Position or eye, cam.CFrame.LookVector
+		New.Sea.update(dt, os.clock())
+	end
 	UI.drawMap(onMap(leftAt or hrp and hrp.Position or eye), cam.CFrame.LookVector, Boat.alive() and onMap(Boat.model.PrimaryPart.Position) or nil)
 end
 

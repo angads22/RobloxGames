@@ -3,6 +3,8 @@ local rgb = Color3.fromRGB
 local G = {}
 G.ISLAND, G.WORLD, G.BELL, G.GIFT = 10, 20, 25, 15 -- coins for finding an island / another world / ringing the bell / finishing or skipping the tutorial
 G.BAG = 7 -- how many catches you carry around
+G.DRIFT = {Bottle = 5, Duck = 8, Crate = 10, Barrel = 12, Chest = 40} -- what floats at sea (PuddleSea) and what you get for it
+G.WHALE = 25 -- for meeting the whale the first time
 
 -- key = the name it's saved under: never change that one, or people lose their umbrella
 -- New ones go at the end: their models are LowPolyKit.Open4, Closed4 and so on in this order (ServerStorage.WorldBrollies builds them). The shop sorts them by price

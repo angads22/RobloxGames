@@ -144,6 +144,17 @@ function RULES.chest(p, at, worth)
 	if typeof(at) ~= "Vector3" or at.Y > -9 and at.Y < 2000 and not inJungle(at) or not between(worth, 1, 90) or not near(p, at, 40) then return end
 	if rested(p, "chest", 1.5) and rested(p, ("%d %d"):format(at.X // 8, at.Z // 8), 170) then pay(p, math.round(worth)) end
 end
+function RULES.drift(p, at, what) -- something you fished out of the sea. They come one at a time, so six at once and then one every seven seconds is more than anybody finds
+	local worth = type(what) == "string" and Goods.DRIFT[what]
+	if not worth or typeof(at) ~= "Vector3" or math.abs(at.Y) > 12 or not near(p, at, 70) then return end
+	local now = os.clock()
+	p.float = math.min((p.float or 6) + (now - (p.floatAt or now)) / 7, 6)
+	p.floatAt = now
+	if p.float < 1 or what == "Chest" and not rested(p, "raft", 60) then return end
+	p.float -= 1
+	pay(p, worth)
+end
+function RULES.whale(p) if once(p, "whale") then p.data.coins += Goods.WHALE end end
 function RULES.isle(p, key)
 	local f = type(key) == "string" and key ~= "Home" and workspace.World:FindFirstChild(key)
 	local at = f and f:GetAttribute("Center")

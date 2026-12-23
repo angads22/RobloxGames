@@ -55,6 +55,11 @@ function N.update(dt, sea, out) -- sea: you're out there, so you see them all. o
 	for _, e in list do e.d = ((e.isle.at - eye) * FLAT).Magnitude end
 	table.sort(list, function(a, b) return a.d < b.d end) -- the nearest one gets its place first
 	local placed, high, stud = {}, view.Y * 0.62, view.Y / 2 / math.tan(math.rad(cam.FieldOfView / 2)) -- stud: how many pixels it has from one stud away
+	local function keep(top, tall, wide) table.insert(placed, {x1 = (view.X - wide * big) / 2, x2 = (view.X + wide * big) / 2, y1 = top, y2 = top + tall * big}) end -- what the game tells you in big letters comes first
+	local letter = UI.root:FindFirstChild("Letter")
+	if UI.root.Big.Text ~= "" then keep(view.Y * 0.17, 46, #UI.root.Big.Text * 16 + 20) end
+	if UI.root.Arrive.Visible then keep(view.Y * 0.1, 92, 420) end
+	if letter and letter.Visible then keep(math.max(letter.Position.Y.Offset * big, 0), 122, 460) end
 	for _, e in list do
 		local i, off = e.isle, e.d - e.isle.r
 		local want = N.goal == i.title
