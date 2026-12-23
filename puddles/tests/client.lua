@@ -40,6 +40,8 @@ do -- a stand-in for the small world on the map: one block for each piece
 	end
 	f.Parent = RS
 end
+for n, size in pairs({Barrel = V(3.2, 3, 3.2), Chest = V(4.2, 3, 2.9)}) do if not kit:FindFirstChild(n) then local m = Instance.new("Model") m.Name = n part(m, "Core", size, C(0, size.Y / 2, 0), rgb(150, 100, 60)) m._p.WorldPivot = C() m.Parent = kit end end
+do local ok, e = pcall(require(SS.WorldSealife).all) print("sea life", ok, e, kit:FindFirstChild("Whale") ~= nil) end
 print("boat log", require(SS.WorldBoats).all())
 print("boats", RS.Boats and #RS.Boats:GetChildren(), "frog", kit:FindFirstChild("Plop") ~= nil)
 do local F = require(SS.TownFolk) local ok, e = pcall(F.canopy) print("canopy", ok, e) KITAUTO = kit._auto kit._auto = nil local ok2, e2 = pcall(F.all) print("folk", ok2, tostring(e2):sub(1, 200)) end
