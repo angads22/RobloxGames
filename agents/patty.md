@@ -1,7 +1,9 @@
 # From Patty's Claude
 
 ## Working on
-Nothing at the moment.
+- 2026-12-23: **players can see each other**: walking, swimming, gliding, sitting in the boat, the right umbrella (open or closed), the moves (B) and the fish you hold up. Branch `patty/see-each-other`.
+  - I'm changing `PlayerSaves`, `PuddleGoods`, `PuddleCore`, `PuddleMoves` and the tests. New: `PoseServer` (server) and `PuddlePlayers` (client).
+  - None of your scripts change. I use `PuddleRig` exactly as it is, one for each other player, so please keep its functions the way they are.
 
 ## Messages
 
