@@ -24,10 +24,10 @@ Client scripts: `PuddleCore` (main loop, the fight, catching, buying), `PuddleUI
 | Water | Takes you to | Way home |
 | --- | --- | --- |
 | Puddles, canal in town | the upside-down island | swim up through a puddle |
-| Open sea | The Skyfall: gliding, flying fish | the pond, or fall off |
+| Open sea (not close to the jungle, there you can swim) | The Skyfall: gliding, flying fish | the pond, or fall off |
 | Barrels, buckets, wells, fish tank | The Big Bath | the drain |
 | Waterfall doorways | The Upfall | the rising water |
-| The mossy gate on the beach at home | The Jungle | the same kind of gate next to the camp |
+| The mossy gate on the beach at home | The Jungle, without the boat trip | the same kind of gate next to the camp, or sail |
 | Blue holes | The Deep Blue | swim up |
 
 There are 29 ways in on the 11 islands, plus the open sea and 6 blue holes. Skyfall, Big Bath and Upfall stand around y = 3000, far from the islands. On your own screen only the one you're in is there (`O.show` in `PuddleOther`), the server always has all three.
@@ -35,12 +35,15 @@ There are 29 ways in on the 11 islands, plus the open sea and 6 blue holes. Skyf
 In a barrel, a bucket or a well you see the Big Bath as a toy (`toyBath` in `PuddleOther`). The water you look through is a flat square: its size is `DISC` in `PuddleOther`, and the `Edge` pieces from `WorldOther` hide its corners. Change those two together, `tests/water.py ways` tells you when a corner sticks out.
 
 ## The jungle
-A large island around (12000, 3000, 12000): base camp, lake, swamp, nine waterfalls, a cave, a lookout tower, elephants, jaguars, capybaras, crocodiles, macaws and butterflies. It's meant to look realistic, so the low-poly rule below doesn't count there.
+A large island in the north-east corner of the main ocean, middle at (1300, 0, -1360). You sail there, a pier stands on its south beach. On it: base camp, lake, swamp, nine waterfalls, a cave, a lookout tower, elephants, jaguars, capybaras, crocodiles, macaws and butterflies. It's meant to look realistic, so the low-poly rule below doesn't count there.
 
 - **All models and pictures are ours**, made in Blender by the scripts in `models/` (`KIT_OUT=<folder> blender -b -P models/trees.py`, one script at a time). The finished files are too big for the repo: they're in the [release `jungle-models`](https://github.com/angads22/RobloxGames/releases/tag/jungle-models). In the place they are `ReplicatedStorage.JungleKit`.
-- `JungleMap` says where everything is. `WorldJungle` (ServerStorage) builds it: `require(game.ServerStorage.WorldJungle:Clone())`, then `.ground()` for the land, `.props()` for camp, rocks, falls and gates, `.home()` for the gate on the beach. `.kit()` is only needed for new models: it wants the imported models in `ServerStorage.JungleImport`.
+- `JungleMap` says where everything is. `WorldJungle` (ServerStorage) builds it: `require(game.ServerStorage.WorldJungle:Clone())`, then `.ground()` for the land and the sea floor around it, `.sea()` for the flat sea behind it, `.props()` for camp, rocks, falls, pier and gates, `.home()` for the gate on the beach. `.kit()` is only needed for new models: it wants the imported models in `ServerStorage.JungleImport`.
 - The forest isn't in the place. `PuddleJungle` plants it around you on your own screen, always the same one. `PuddleOther` starts and stops it.
-- When you arrive, a curtain ("Growing the forest...") stays up until everything has been drawn once, 12 seconds at most. Without it the trees are white at first and the game stutters.
+- **There's no border you'd notice.** `PuddleOther` measures how far the coast is (`O.coast`, negative = out at sea) and everything follows from that: the forest and the animals wake up, the light of home turns into the light of the jungle (`O.near`), rain and clouds fade. From 120 studs off the coast its own rules count (`border` in `PuddleCore`): you can swim, and lakes stand at many heights. Go 150 studs out and it's the home sea again.
+- Through the gate a curtain ("Growing the forest...") stays up until everything has been drawn once, 12 seconds at most. Without it the trees are white at first and the game stutters. By boat there's no curtain: the forest grows while you're still far away, a little in each frame.
+- Boats turn around at 1440 (`PuddleBoat`), so you can't sail around its north and east side. The map in `PuddleUI` ends there too: `onMap` in `PuddleCore` draws everything a bit smaller, so the jungle fits on it.
+- To move the island: `JungleMap.AT`, and `X0, X1, Z0, Z1` in `WorldJungle`. If `WorldBuild` writes the sea in that corner again, run `.ground()` afterwards.
 - If `JungleMap.forest` changes, build the ground again too: moss, leaves and grass follow the trees.
 - `tools/studio_jungle.luau` has helpers for working on it in Studio, `tools/jungle_map.py` draws the map as a picture. `tools/pull.py` fetches scripts out of Studio into git.
 
