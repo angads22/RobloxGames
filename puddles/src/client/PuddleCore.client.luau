@@ -116,6 +116,7 @@ local function deep(d) -- darker the deeper you go
 	return {dens = 0.4 + 0.16 * d, haze = 2.6, col = rgb(72, 160, 196):Lerp(rgb(16, 44, 82), d), decay = rgb(34, 104, 150):Lerp(rgb(8, 24, 52), d), expo = 0.1 - 0.75 * d, amb = rgb(142, 174, 188):Lerp(rgb(74, 98, 136), d), tint = rgb(212, 241, 246):Lerp(rgb(176, 206, 240), d), wet = true}
 end
 -- between home and the jungle the light changes bit by bit. t: see Other.near
+local OURS = {Terrain = {WaterTransparency = 0.2, WaterColor = SEA_COLOR}, Grade = {Contrast = 0.04}} -- at home these come from mood, not from the place
 local function between(t)
 	local a, b, k, wet = AIR, Other.LOOK.Jungle.air, math.min(t, 1), math.clamp(t - 1, 0, 1)
 	local m = {clock = DAY + ((b.clock or DAY) - DAY) * k, more = {}}
@@ -125,9 +126,8 @@ local function between(t)
 	for name, props in b.more do
 		local was, now = usual[PIECE[name] or 0], {}
 		for p, v in was and props or {} do
-			local from, q = was[p], name == "Terrain" and wet or k
-			if name == "Terrain" and p == "WaterTransparency" then from = 0.2 elseif name == "Terrain" and p == "WaterColor" then from = SEA_COLOR
-			elseif was.Enabled == false and (p == "Intensity" or p == "Cover" or p == "Density") then from = 0 end
+			local from, q = OURS[name] and OURS[name][p] or was[p], name == "Terrain" and wet or k
+			if was.Enabled == false and (p == "Intensity" or p == "Cover" or p == "Density") then from = 0 end
 			if type(v) == "number" then now[p] = from + (v - from) * q elseif typeof(v) == "Color3" then now[p] = from:Lerp(v, q) else now[p] = q > 0 and v end
 		end
 		m.more[name] = now
