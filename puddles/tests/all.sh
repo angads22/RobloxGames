@@ -14,6 +14,6 @@ one() { # name, then the tests that have to run after each other
 one a "saves.py" "tutorial.py skipmid" "badsave.py fail" "badsave.py lag" "water.py job" &
 one b "tutorial.py all" "things.py shop" "things.py toys" "water.py ways" &
 one c "visit.py" "visit.py back" "again.py" "jungle.py visit" "jungle.py sail" "jungle.py menu" "jungle.py low" "jungle.py mix" &
-one d "tutorial.py die" "water.py sky" "water.py boats" "map.py" &
+one d "tutorial.py die" "water.py sky" "water.py boats" "map.py" "umbrellas.py" &
 wait
 cat "$OUT"/*.log

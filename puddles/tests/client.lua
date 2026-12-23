@@ -4,7 +4,8 @@ local SS, RS = game:GetService("ServerStorage"), game:GetService("ReplicatedStor
 require(SS.WorldShapes).templates() require(SS.TownKitMaker).all()
 local town = SS.TownKit
 local function part(m, name, size, cf, color) local p = Instance.new("Part") p.Name, p.Size, p.CFrame, p.Color, p.Material, p.Anchored = name, size, cf, color, Enum.Material.SmoothPlastic, true p.Parent = m return p end
-for i, c in ipairs({"red", "teal", "purple"}) do -- stand-in umbrellas
+for i = 1, 12 do -- stand-in umbrellas
+	local c = ({"red", "teal", "purple"})[(i - 1) % 3 + 1]
 	for _, k in ipairs({"Open", "Closed"}) do
 		local m = Instance.new("Model")
 		m.Name = k .. i
@@ -16,7 +17,7 @@ for i, c in ipairs({"red", "teal", "purple"}) do -- stand-in umbrellas
 			part(m, "Pole", V(0.16, 5, 0.16), C(0, -0.6, 0), rgb(110, 78, 58))
 		else
 			local col = K and rgb(200, 80, 80) or rgb(226, 78, 74)
-			local p = part(m, "Core", V(0.8, 4, 0.8), C(0, 0.6, 0), ({rgb(226, 78, 74), rgb(64, 176, 180), rgb(154, 112, 206)})[i]) m.PrimaryPart = p
+			local p = part(m, "Core", V(0.8, 4, 0.8), C(0, 0.6, 0), ({rgb(226, 78, 74), rgb(64, 176, 180), rgb(154, 112, 206)})[(i - 1) % 3 + 1]) m.PrimaryPart = p
 			part(m, "Pole", V(0.16, 6, 0.16), C(0, 0, 0), rgb(110, 78, 58))
 		end
 		m._p.WorldPivot = C()
