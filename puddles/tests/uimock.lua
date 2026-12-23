@@ -117,13 +117,14 @@ local F = {}
 function F.GetPropertyChangedSignal(s, k) local ps = rawget(s, "_ps") if not ps then ps = {} rawset(s, "_ps", ps) end if not ps[k] then ps[k] = SIGNAL() end return ps[k] end
 function F.GetAttributeChangedSignal(s, k) return F.GetPropertyChangedSignal(s, "@" .. k) end
 -- tags. Like Roblox: whoever listens hears it when something gets one, and when it's gone
-local tags, destroy = {}, old("Folder").Destroy
+local tags, destroy, clone = {}, old("Folder").Destroy, old("Folder").Clone
 local function tag(n) if not tags[n] then tags[n] = {on = {}, added = SIGNAL(), removed = SIGNAL()} end return tags[n] end
 function F.AddTag(s, n) local t = tag(n) if not t.on[s] then t.on[s] = true t.added:Fire(s) end end
 function F.HasTag(s, n) return tag(n).on[s] == true end
 function F.GetTagged(_, n) local r = {} for s in pairs(tag(n).on) do r[#r + 1] = s end return r end
 function F.GetInstanceAddedSignal(_, n) return tag(n).added end
 function F.GetInstanceRemovedSignal(_, n) return tag(n).removed end
+function F.Clone(s) local c = clone(s) for n, t in pairs(tags) do if t.on[s] then c:AddTag(n) end end return c end -- a copy has them too
 function F.Destroy(s) destroy(s) for _, t in pairs(tags) do if t.on[s] then t.on[s] = nil t.removed:Fire(s) end end end
 function F.GetServerTimeNow() return 1766400000 + os.clock() end
 METHODS(F)

@@ -33,7 +33,7 @@ end
 ---------------------------------------------------------------- everybody who's here
 local here = {} -- character -> what your screen knows about it
 local function add(c)
-	if here[c] or c.Name == Players.LocalPlayer.Name then return end -- that's you
+	if here[c] or c.Name == Players.LocalPlayer.Name then return end -- that's you. Your reflections in the puddles are copies of you with the same tag, so it has to be the name
 	here[c] = {char = c, away = true, wait = 0, calm = 0, gear = {}, act = {mode = "land", vel = Vector3.zero, speed = 0}}
 end
 local function gone(c)

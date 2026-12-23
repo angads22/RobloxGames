@@ -1,5 +1,5 @@
 -- So that players see each other: every screen says in a few words what its own body is doing. This checks it and writes it on the character, for all the other screens (PuddlePlayers moves the body there).
--- Which umbrella you have and what you've caught comes straight from the save, so nobody can show off something that isn't theirs.
+-- Which umbrella you have comes from the save, so nobody can show off one that isn't theirs. The fish is a catch that PlayerSaves has accepted (it can't know if you really caught it, only if you could have).
 local GAP = 0.1 -- seconds between two changes of one player. If more comes in, the newest waits for its turn and the rest is forgotten
 local Players, RS = game:GetService("Players"), game:GetService("ReplicatedStorage")
 local Goods, Saves = require(RS:WaitForChild("PuddleGoods")), require(script.Parent:WaitForChild("PlayerSaves"))
