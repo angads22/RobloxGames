@@ -192,7 +192,7 @@ UI.badge(button, "J").Visible = UIS.PreferredInput == Enum.PreferredInput.Keyboa
 local dot = UI.box(button, {Name = "Dot", AnchorPoint = V2(0.5, 0.5), Position = U2(1, -4, 0, 6), Size = U(14, 14), BackgroundColor3 = UI.RED, Visible = false, ZIndex = 5})
 UI.round(dot)
 UI.edge(dot, UI.INK, 2)
-news = UI.text(button, {Name = "News", AnchorPoint = V2(0.5, 1), Position = U2(0.5, 0, 0, -8), Size = U(150, 28), FontFace = UI.SIGN, TextSize = 24, TextColor3 = UI.COIN, Visible = false, ZIndex = 6}, 2.5)
+news = UI.text(button, {Name = "News", AnchorPoint = V2(1, 1), Position = U2(1, 0, 0, -8), Size = U(150, 28), TextXAlignment = Enum.TextXAlignment.Right, FontFace = UI.SIGN, TextSize = 24, TextColor3 = UI.COIN, Visible = false, ZIndex = 6}, 2.5)
 button.Visible = UI.MapButton.Visible
 UI.MapButton:GetPropertyChangedSignal("Visible"):Connect(function() button.Visible = UI.MapButton.Visible end) -- the tutorial hides them
 local function toggle() if f.Visible or button.Visible then show(not f.Visible) end end
