@@ -32,7 +32,7 @@ local Sound, World, Fish = get("PuddleSound"), get("PuddleWorld"), get("PuddleFi
 local Boat, Puppet, Guide = get("PuddleBoat"), get("PuddlePuppet"), get("PuddleGuide")
 local Other = get("PuddleOther")
 local Jobs = get("PuddleJobs")
-local New = {Names = get("PuddleNames"), Chart = get("PuddleChart"), Gear = get("PuddleGear")} -- in one table: a script can only have 200 names of its own, and this one is nearly there
+local New = {Names = get("PuddleNames"), Chart = get("PuddleChart"), Gear = get("PuddleGear"), Moves = get("PuddleMoves")} -- in one table: a script can only have 200 names of its own, and this one is nearly there
 local Town = script.Parent:FindFirstChild("PuddleTown") and get("PuddleTown")
 
 local CFG = {
@@ -445,6 +445,7 @@ local function landed(c) -- you caught it
 	Sound.tune(k.value >= 40 and {0, 4, 7, 12, 16, 19, 24} or {0, 4, 7, 12}, 0.08)
 	if k.value >= 40 then task.delay(0.3, Sound.play, "sparkle") end
 	UI.shout(("You caught a %s at %.1fkg!"):format(k.name, kg), k.color)
+	New.Moves.caught(k)
 end
 local function radiusOf(p)
 	local base, close = p:GetAttribute("Radius"), p:GetAttribute("CloseAt")
@@ -1198,6 +1199,7 @@ local function step(dt)
 		act.grounded = on ~= Enum.HumanoidStateType.Freefall and on ~= Enum.HumanoidStateType.Jumping
 		act.aim = hooked and (hooked.pos - hrp.Position).Unit or nil
 		rig:update(dt, act)
+		New.Moves.update(dt, rig, act, hum, hrp, Guide.active or UI.anyOpen() ~= nil)
 		local k = math.floor(rig.stride / math.pi)
 		if k ~= lastStep then
 			lastStep = k
@@ -1210,7 +1212,7 @@ local function step(dt)
 		end
 	end
 	Guide.update(dt, now)
-	if Town then Town.update(dt, now, pos, {rain = rain, storm = CFG.STORM, dry = dry, gap = CFG.DRY, out = not dip, busy = riding or place ~= nil or Guide.active or UI.anyOpen() ~= nil}) end
+	if Town then Town.update(dt, now, pos, {rain = rain, storm = CFG.STORM, dry = dry, gap = CFG.DRY, out = not dip, move = New.Moves.name, busy = riding or place ~= nil or Guide.active or UI.anyOpen() ~= nil}) end
 	Puppet.flush()
 end
 
