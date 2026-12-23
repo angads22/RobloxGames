@@ -21,13 +21,16 @@ local Map = require(RS.JungleMap)
 do
 	local j, AT = Instance.new("Folder"), Map.AT
 	j.Name = "Jungle"
-	for k, v in pairs({Title = "The Jungle", Note = "Follow the path to the camp", Center = AT, Drop = AT + V(109.6, 23.5, 295.9), Face = V(-0.5, 0, -0.87), Bottom = AT.Y - 60, Level = AT.Y, Reach = 900, Wild = true}) do j:SetAttribute(k, v) end
+	for k, v in pairs({Title = "The Jungle", Note = "Follow the path to the camp", Center = AT, Drop = AT + V(109.6, 23.5, 295.9), Face = V(-0.5, 0, -0.87), Bottom = AT.Y - 90, Level = AT.Y, Wild = true}) do j:SetAttribute(k, v) end
 	local function gate(parent, cf, to)
 		local w = part(parent, "Way", V(11, 13, 4), cf * C(0, 6, 1.2)) w.CanCollide, w.Transparency = false, 1
 		w:SetAttribute("To", to) w:SetAttribute("Kind", "fall") w:SetAttribute("R", 8)
 	end
 	part(j, "Ground", V(70, 4, 70), C(AT + V(108, 18.5, 296)))
 	gate(j, C(AT + V(128, 20.5, 308)) * A(0, 0.98, 0), "Home")
+	part(j, "Dock", V(8, 1, 30), C(AT + V(40, 1.9, 640))) -- the pier
+	local spot = part(j, "BoatSpot", V(6, 1, 10), C(AT + V(54, 0, 674)) * A(0, math.pi, 0)) spot.CanCollide, spot.Transparency = false, 1
+	spot:SetAttribute("Stand", AT + V(40, 5.4, 646))
 	for _, s in ipairs({{-46, 31, -192, 70}, {-60, 112.7, -262, 60}, {346, 28, -86, 45}, {-206, 12.4, 176, 45}, {181, 65, 150, 40}}) do
 		part(j, "Ground", V(24, 4, 24), C(AT + V(s[1], s[2] - 2, s[3])))
 		local p = part(j, "ChestSpot", V(2, 1, 2), C(AT + V(s[1], s[2], s[3]))) p.CanCollide, p.Transparency = false, 1
@@ -78,6 +81,11 @@ function BODY(at)
 	local m = Instance.new("Model") m.Name = "Tester"
 	local h = part(m, "HumanoidRootPart", V(2, 2, 1), C(at)) h.Transparency = 1 h.Anchored = false h.AssemblyLinearVelocity = V(0, 0, 0)
 	for _, n in ipairs({"Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"}) do part(m, n, V(1, 2, 1), C(at)) end
+	for _, j in ipairs({{"RootJoint", h, "Torso", C(0, 0, 0), C(0, 0, 0)}, {"Neck", "Torso", "Head", C(0, 1, 0), C(0, -0.5, 0)}, {"Right Shoulder", "Torso", "Right Arm", C(1, 0.5, 0), C(-0.5, 0.5, 0)}, {"Left Shoulder", "Torso", "Left Arm", C(-1, 0.5, 0), C(0.5, 0.5, 0)},
+		{"Right Hip", "Torso", "Right Leg", C(1, -1, 0), C(0.5, 1, 0)}, {"Left Hip", "Torso", "Left Leg", C(-1, -1, 0), C(-0.5, 1, 0)}}) do
+		local a = type(j[2]) == "string" and m[j[2]] or j[2]
+		local k = Instance.new("Motor6D") k.Name, k.Part0, k.Part1, k.C0, k.C1, k.Transform, k.Parent = j[1], a, m[j[3]], j[4], j[5], C(0, 0, 0), a
+	end
 	m.PrimaryPart = h
 	local hum = Instance.new("Humanoid") hum.FloorMaterial = Enum.Material.Air hum.JumpHeight = 7.2 hum.MoveDirection = V(0, 0, 0) hum.Jump = false hum.Parent = m
 	m.Parent = workspace
@@ -116,7 +124,7 @@ RUN.PostSimulation:Connect(function(dt) -- after the game's own step
 		level = 3000
 		wetHere = pos.Y < 3001.5 and (math.abs(q.X) < 150 and math.abs(q.Z) < 92 and q.Y > -74 or w.Magnitude < 122 and pos.Y > 2940)
 	end
-	if ((pos - Map.AT) * V(1, 0, 1)).Magnitude < 1500 and pos.Y > 2000 then level = Map.level(pos) wetHere = pos.Y < level + 1.5 end -- lakes and rivers at many heights
+	if pos.Y < 1000 and Map.coast(pos.X - Map.AT.X, pos.Z - Map.AT.Z) > -150 then level = Map.level(pos) wetHere = pos.Y < level + 1.5 end -- lakes and rivers at many heights
 	local solid = workspace:Raycast(pos + V(0, 1.5, 0), V(0, -5.2, 0), feet)
 	if solid and pos.Y > -98 and not (pos.Y > 2000 and pos.Y < 2998) then wetHere = false end
 	hum.MoveDirection = hum.Sit and V(0, 0, 0) or BOT.move

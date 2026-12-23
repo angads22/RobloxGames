@@ -62,7 +62,7 @@ def t(name,code):
 t('a normal visit, then coming back','''
 local s = SERVER() local p = s.join(42) STEP(0.5)
 check("scope", s.scope, "global")
-local a = s.say(p, "load") check("new player", SHOW(a), "{bag={} boats={} coins=0 done={} failed=false isles={} look={} umbrella=Old umbrellas={Old=true}}")
+local a = s.say(p, "load") check("new player", SHOW(a), "{bag={} boats={} book={} coins=0 done={} failed=false isles={} look={} umbrella=Old umbrellas={Old=true}}")
 check("lock is on", STORE.data.User_42.lock.id ~= nil, true)
 a = s.say(p, "catch", "Puddle Perch", 1.6) check("heavy perch", a.coins, 6) check("in the bag", SHOW(a.bag), "{{kg=1.6 name=Puddle Perch}}")
 STEP(3) a = s.say(p, "catch", "Lanternfish", 1.2) check("light lanternfish", a.coins, 13)
@@ -131,6 +131,24 @@ t('the old server comes back after the new one closed','''
 local a, b = SERVER(), SERVER() local p = a.join(5) STEP(0.5) a.say(p, "catch", "Stormray", 46) p.Parent = nil a.dead = true
 local q = b.join(5) STEP(14) b.say(q, "catch", "Stormray", 18) b.leave(q) STEP(1) check("new save", STORE.data.User_5.coins, 42)
 a.dead = false a.players.PlayerRemoving:Fire(p) STEP(2) check("late save refused", STORE.data.User_5.coins, 42)''')
+t('all the umbrellas','''
+STORE.data.User_6 = {coins = 9000, umbrellas = {Old = true}, umbrella = "Old", boats = {}, isles = {}, done = {tutorial = true}, bag = {}}
+local s = SERVER() local p = s.join(6) STEP(0.5) local left, a = 9000, nil for _, u in ipairs(GOODSLIST.UMBRELLAS) do left = left - u.price a = s.say(p, "umbrella", u.key) if a.coins ~= left or a.umbrella ~= u.key then check(u.key, a.coins .. " " .. a.umbrella, left .. " " .. u.key) end end check("bought each of them", a.coins, 9000 - 4670)
+s.leave(p) STEP(1) local s2 = SERVER() local q = s2.join(6) STEP(0.5) a = s2.say(q, "load") local n = 0 for _ in pairs(a.umbrellas) do n = n + 1 end check("all still there", n, 12) check("the last one in hand", a.umbrella, "Golden")''')
+t('the fish book','''
+STORE.data.User_14 = {coins = 0, umbrellas = {Old = true}, umbrella = "Old", boats = {}, isles = {}, done = {tutorial = true}, bag = {{name = "Duskfin", kg = 6}, {name = "Duskfin", kg = 9.5}, {name = "Lanternfish", kg = 2}, {name = "Nofish", kg = 2}}}
+local s = SERVER() local p = s.join(14) STEP(0.5) local a = s.say(p, "load") check("an older save starts with its bag", SHOW(a.book), "{Duskfin={kg=9.5 n=2} Lanternfish={kg=2 n=1}}")
+a = s.say(p, "catch", "Puddle Perch", 1.6) check("a new kind", SHOW(a.book["Puddle Perch"]), "{kg=1.6 n=1}") STEP(6) a = s.say(p, "catch", "Puddle Perch", 0.5) check("counted, the heaviest stays", SHOW(a.book["Puddle Perch"]), "{kg=1.6 n=2}")
+STEP(6) a = s.say(p, "catch", "Puddle Perch", 77) check("not that heavy", a.book["Puddle Perch"].n, 2) a = s.say(p, "catch", "Nofish", 1) check("no such fish", a.book.Nofish, nil)
+STEP(6) a = s.say(p, "catch", "Stormray", 20) check("four kinds: nothing yet", a.done.book5, nil) STEP(6) local c = a.coins a = s.say(p, "catch", "Sunscale", 0.3) check("five kinds", a.done.book5, true) check("and coins for it", a.coins - c, 40 + GOODSLIST.worth(GOODSLIST.FISH.Sunscale, 0.3))
+STEP(6) c = a.coins a = s.say(p, "catch", "Sunscale", 0.3) check("only once", a.coins - c, GOODSLIST.worth(GOODSLIST.FISH.Sunscale, 0.3)) for name, k in pairs(GOODSLIST.FISH) do STEP(8) a = s.say(p, "catch", name, k.kg[1]) end local n = 0 for _ in pairs(a.book) do n = n + 1 end check("the whole book", n, GOODSLIST.BOOK[#GOODSLIST.BOOK][1]) check("the big one", a.done["book" .. n], true)
+local all = SHOW(a.book) s.leave(p) STEP(1) local s2 = SERVER() local q = s2.join(14) STEP(0.5) check("still there next time", SHOW(s2.say(q, "load").book), all)''')
+t('things from the sea','''
+local s = SERVER() local p = s.join(12) STEP(0.5) local at = V(300, 0, 200) p.root.Position = V(330, 6, 210) local G, coins = GOODSLIST.DRIFT, 0
+for _, w in ipairs({"Bottle", "Crate", "Barrel", "Duck", "Chest", "Bottle"}) do coins = coins + G[w] check(w, s.say(p, "drift", at, w).coins, coins) end
+check("that was plenty for now", s.say(p, "drift", at, "Barrel").coins, coins) STEP(10) coins = coins + G.Barrel check("ten seconds later", s.say(p, "drift", at, "Barrel").coins, coins) STEP(20) check("one chest a minute", s.say(p, "drift", at, "Chest").coins, coins) STEP(45) coins = coins + G.Chest check("the next chest", s.say(p, "drift", at, "Chest").coins, coins)
+STEP(30) for i, w in ipairs({{V(900, 0, 200), "Duck"}, {V(300, 60, 200), "Duck"}, {at, "Whale"}, {at, 5}, {"here", "Duck"}, {at}, {}}) do check("not for number " .. i, s.say(p, "drift", w[1], w[2]).coins, coins) end check("still fine after that", s.say(p, "drift", at, "Duck").coins, coins + G.Duck)
+coins = coins + G.Duck + GOODSLIST.WHALE check("met the whale", s.say(p, "whale").coins, coins) check("only the first time counts", s.say(p, "whale").coins, coins)''')
 t('it cannot be opened','''
 STORE.data.User_9 = {coins = 500, umbrellas = {Old = true}, umbrella = "Old", boats = {}, isles = {}, done = {tutorial = true}, bag = {}}
 local s = SERVER() STORE.fail = 99 local p = s.join(9) local got = s.ask(p, "load") local n = 0 while not got() and n < 60 do STEP(0.5) n = n + 0.5 end
@@ -160,5 +178,5 @@ check("nonsense stays out", SHOW(s.say(p, "load").look), kept)
 s.say(p, "look", "pad", {level = 1.7, far = 1, plants = 4, shade = "yes", virus = ("x"):rep(9999)}) check("only what we know", SHOW(s.say(p, "load").look.pad), "{dust=false far=1 glow=false level=1 plants=4 shade=false speed=false sway=false}")
 s.leave(p) STEP(1) check("saved", STORE.data.User_9.look.pc.level, 5) local s2 = SERVER() local q = s2.join(9) STEP(0.5) check("still there next time", s2.say(q, "load").look.pc.far, 2)''')
 t('an odd old save','''
-STORE.data.User_1 = {coins = 12.7, umbrella = "Gone", boats = {Driftwood = true}} local s = SERVER() local p = s.join(1) STEP(0.5) check("repaired", SHOW(s.say(p, "load")), "{bag={} boats={Driftwood=true} coins=12 done={} failed=false isles={} look={} umbrella=Old umbrellas={Old=true}}")''')
+STORE.data.User_1 = {coins = 12.7, umbrella = "Gone", boats = {Driftwood = true}} local s = SERVER() local p = s.join(1) STEP(0.5) check("repaired", SHOW(s.say(p, "load")), "{bag={} boats={Driftwood=true} book={} coins=12 done={} failed=false isles={} look={} umbrella=Old umbrellas={Old=true}}")''')
 print('PASSED',L.eval('PASS'),'WRONG',L.eval('FAILS'))

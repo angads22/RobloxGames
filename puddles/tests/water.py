@@ -35,6 +35,11 @@ test("tired out", API.tired() or UI.root.Big.Text:match("You caught") ~= nil, UI
 t('falling out of the sky',r'''
 if where() ~= "Sky" then put(V(-150, 2, 60)) STEP(3) end put(V(330, 2950, -6000)) for k = 1, 80 do STEP(0.25) if where() ~= "Sky" then break end end STEP(1) test("you fall back home", where() == "islands", tostring(HRP.Position)) test("onto dry land", HRP.Position.Y > 2 and API.state() == "street") STEP(4) test("and stay there", where() == "islands") test("gravity is normal again", workspace.Gravity == 196.2, workspace.Gravity)
 put(V(-150, 2, 60)) STEP(1.2) local c = coins() STEP(3) test("second time: no more coins", coins() == c, card()) put(V(0, 3004.5, -6000)) STEP(2) test("the pond takes you home", where() == "islands", where())''','sky')
+t('the sand around the puddles',r'''
+-- a puddle's window is thrown out when you are far away. The ring of sand has to be as big as before when it comes back, or you see the window's corners
+put(DRY) STEP(6) local full, n, bad = {}, 0, {} for _, p in ipairs(World.puddles) do if p.street and p.street.rim then full[p] = p.street.rimScale n = n + 1 end end test("puddles with a ring", n > 2, n)
+for p in pairs(full) do p.size = 3 end STEP(0.03) put(V(-150, 2, 60)) STEP(3) local gone = true for p in pairs(full) do gone = gone and not p.street end test("off to the sky, their windows are gone", where() == "Sky" and gone)
+put(V(330, 2880, -6000)) STEP(8) n = 0 for p, k in pairs(full) do if p.street then n = n + 1 if math.abs(p.street.rimScale - k) > 0.01 then table.insert(bad, string.format("%.2f of %.2f", p.street.rimScale, k)) end end end test("the rings are as big as before when you come back", n > 2 and #bad == 0, n .. " puddles " .. table.concat(bad, ", "))''','sky')
 t('warm air',r'''put(V(-150, 2, 60)) STEP(1.5) local l = Other.places.Sky.lifts[1] put(l.at + V(0, 2, 0)) local top = -1e9 for k = 1, 40 do STEP(0.1) top = math.max(top, HRP.Position.Y) end test("warm air carries you above the island", top > l.top - 8, top - l.at.Y) put(V(0, 3004.5, -6000)) STEP(2)''','sky')
 for kind,to in (('barrel','Bath'),('bucket','Bath'),('well','Bath'),('fall','Glow'),('tank','Bath')):
     t(kind,r'''local w for _, q in ipairs(Other.ways) do if q.kind == "%s" and q.to == "%s" and q.isle.key == "Home" then w = q end end if not w then test("there is one at home", false) return end

@@ -3,12 +3,25 @@ local rgb = Color3.fromRGB
 local G = {}
 G.ISLAND, G.WORLD, G.BELL, G.GIFT = 10, 20, 25, 15 -- coins for finding an island / another world / ringing the bell / finishing or skipping the tutorial
 G.BAG = 7 -- how many catches you carry around
+G.DRIFT = {Bottle = 5, Duck = 8, Crate = 10, Barrel = 12, Chest = 40} -- what floats at sea (PuddleSea) and what you get for it
+G.WHALE = 25 -- for meeting the whale the first time
+G.BOOK = {{5, 40}, {10, 100}, {20, 300}, {28, 1000}} -- the fish book: with that many kinds in it you get that many coins, once. The last number is all of them
 
 -- key = the name it's saved under: never change that one, or people lose their umbrella
-G.UMBRELLAS = { -- rows: what it's good at, raindrops out of 5, the real number. paint: the colours of its shop window
-	{key = "Old", name = "Old Umbrella", price = 0, reach = 45, pull = 1, air = 1, rows = {{"Reach", 2, "45"}, {"Pull", 2, "x1"}, {"Air", 2, "40 s"}}, paint = {rgb(222, 74, 70), rgb(250, 246, 238)}, about = "Found it on the beach. It mostly works."},
-	{key = "Reef", name = "Reef Umbrella", price = 60, reach = 60, pull = 1.25, air = 1.25, rows = {{"Reach", 3, "60"}, {"Pull", 3, "x1.25"}, {"Air", 3, "50 s"}}, paint = {rgb(42, 146, 158), rgb(252, 234, 192)}, about = "Holds a little extra air on the way down."},
-	{key = "Storm", name = "Storm Umbrella", price = 200, reach = 75, pull = 1.6, air = 1.5, rows = {{"Reach", 5, "75"}, {"Pull", 5, "x1.6"}, {"Air", 4, "60 s"}}, paint = {rgb(126, 88, 200), rgb(206, 184, 246)}, about = "Stitched for the biggest thing down there."},
+-- New ones go at the end: their models are LowPolyKit.Open4, Closed4 and so on in this order (ServerStorage.WorldBrollies builds them). The shop sorts them by price
+G.UMBRELLAS = { -- rows: what it's good at, raindrops out of 5, the real number. paint: the colours of its shop window. fx: it glows, it sparkles. face: it has one, and it looks where you look
+	{key = "Old", name = "Old Umbrella", price = 0, reach = 45, pull = 1, air = 1, rows = {{"Reach", 1, "45"}, {"Pull", 1, "x1"}, {"Air", 1, "40 s"}}, paint = {rgb(222, 74, 70), rgb(250, 246, 238)}, about = "Found it on the beach. It mostly works."},
+	{key = "Reef", name = "Reef Umbrella", price = 60, reach = 60, pull = 1.25, air = 1.25, rows = {{"Reach", 2, "60"}, {"Pull", 2, "x1.25"}, {"Air", 2, "50 s"}}, paint = {rgb(42, 146, 158), rgb(252, 234, 192)}, about = "Holds a little extra air on the way down."},
+	{key = "Storm", name = "Storm Umbrella", price = 200, reach = 75, pull = 1.6, air = 1.5, rows = {{"Reach", 3, "75"}, {"Pull", 3, "x1.6"}, {"Air", 3, "60 s"}}, paint = {rgb(126, 88, 200), rgb(206, 184, 246)}, about = "Stitched for the biggest thing down there."},
+	{key = "Leaf", name = "Leaf Umbrella", price = 90, reach = 50, pull = 1.1, air = 1.75, rows = {{"Reach", 1, "50"}, {"Pull", 1, "x1.1"}, {"Air", 3, "70 s"}}, paint = {rgb(74, 150, 66), rgb(222, 240, 196)}, about = "Fell off a very big plant. It breathes for you."},
+	{key = "Melon", name = "Melon Umbrella", price = 120, reach = 60, pull = 1.5, air = 1.25, rows = {{"Reach", 2, "60"}, {"Pull", 3, "x1.5"}, {"Air", 2, "50 s"}}, paint = {rgb(222, 60, 74), rgb(240, 246, 214)}, about = "Smells like summer. Fish can't say no to it."},
+	{key = "Frog", name = "Frog Umbrella", price = 150, reach = 80, pull = 1.25, air = 1.4, rows = {{"Reach", 4, "80"}, {"Pull", 2, "x1.25"}, {"Air", 2, "56 s"}}, paint = {rgb(86, 168, 72), rgb(206, 238, 168)}, about = "Two eyes on top. It spots fish from far away.", face = true},
+	{key = "Shroom", name = "Mushroom Umbrella", price = 260, reach = 65, pull = 1.5, air = 2, rows = {{"Reach", 2, "65"}, {"Pull", 3, "x1.5"}, {"Air", 4, "80 s"}}, paint = {rgb(206, 56, 50), rgb(250, 246, 238)}, about = "It grew overnight. Nobody planted it."},
+	{key = "Cloud", name = "Cloud Umbrella", price = 340, reach = 85, pull = 1.5, air = 1.75, rows = {{"Reach", 4, "85"}, {"Pull", 3, "x1.5"}, {"Air", 3, "70 s"}}, paint = {rgb(84, 142, 204), rgb(250, 250, 252)}, about = "Keeps the rain off. Makes a little of its own."},
+	{key = "Jelly", name = "Jellyfish Umbrella", price = 450, reach = 75, pull = 1.7, air = 2.4, rows = {{"Reach", 3, "75"}, {"Pull", 3, "x1.7"}, {"Air", 5, "96 s"}}, paint = {rgb(200, 78, 170), rgb(238, 208, 252)}, about = "Glows in the dark and never runs out of breath.", fx = {light = rgb(255, 130, 220)}},
+	{key = "Shark", name = "Shark Umbrella", price = 600, reach = 80, pull = 2.2, air = 1.6, rows = {{"Reach", 4, "80"}, {"Pull", 5, "x2.2"}, {"Air", 3, "64 s"}}, paint = {rgb(82, 110, 136), rgb(232, 238, 242)}, about = "It looks like it bites. Only fish have to worry.", face = true},
+	{key = "Galaxy", name = "Galaxy Umbrella", price = 900, reach = 95, pull = 2, air = 2, rows = {{"Reach", 5, "95"}, {"Pull", 4, "x2"}, {"Air", 4, "80 s"}}, paint = {rgb(66, 42, 140), rgb(178, 150, 236)}, about = "Full of stars. Don't ask how they got in.", fx = {light = rgb(150, 130, 255), spark = rgb(214, 206, 255)}},
+	{key = "Golden", name = "Golden Umbrella", price = 1500, reach = 100, pull = 2.4, air = 2.5, rows = {{"Reach", 5, "100"}, {"Pull", 5, "x2.4"}, {"Air", 5, "100 s"}}, paint = {rgb(206, 144, 28), rgb(255, 236, 160)}, about = "The finest umbrella in the whole sea.", fx = {light = rgb(255, 214, 120), spark = rgb(255, 226, 130)}},
 }
 
 -- model = which shape it uses, paint = its colours (body, fins), size = how big, energy = how long the fight is, value = coins. The names are saved too
@@ -62,6 +75,14 @@ G.JOBS = {
 	{fish = "Rust Snapper", n = 2, where = "under the Wreck"},
 	{fish = "Glimmerfin", n = 2, where = "under the Keys"},
 	{fish = "Moonlamp", n = 1, where = "in the Upfall"},
+	{fish = "Emberkoi", n = 2, where = "under Maple Hollow"},
+	{fish = "Cindermaw", n = 2, where = "under Cinder Steps"},
+	{fish = "Sporefin", n = 2, where = "under Mushroom Mire"},
+	{fish = "Glasswing", n = 1, where = "under Frostbell"},
+	{fish = "Crown Ray", n = 1, where = "under the Sunken Court"},
+	{fish = "Sunscale", n = 3, where = "up in the Skyfall"},
+	{fish = "Kitefin", n = 1, where = "up in the Skyfall"},
+	{fish = "Soapfin", n = 2, where = "in the Big Bath"},
 }
 for _, j in G.JOBS do j.pay = math.max(15, math.round(G.FISH[j.fish].value * j.n * 0.16) * 5) end
 return G

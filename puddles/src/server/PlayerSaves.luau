@@ -18,10 +18,21 @@ end
 if not store then warn("Nothing is saved this time: " .. why) end
 
 ---------------------------------------------------------------- opening, writing and closing a save
+local function note(book, name, kg) -- one more of these for the fish book
+	if type(name) ~= "string" or not Goods.FISH[name] then return end
+	local b = book[name] or {n = 0, kg = 0}
+	b.n, b.kg = b.n + 1, math.max(b.kg, type(kg) == "number" and kg or 0)
+	book[name] = b
+end
 local function tidy(d) -- a brand-new player, or an older save with whatever is missing filled in
 	d = type(d) == "table" and d or {}
 	d.coins = type(d.coins) == "number" and math.max(0, math.floor(d.coins)) or 0
 	for _, k in {"umbrellas", "boats", "isles", "done", "bag", "look"} do if type(d[k]) ~= "table" then d[k] = {} end end
+	if type(d.book) ~= "table" then -- from before there was a fish book: at least what's in the bag is known
+		d.book = {}
+		for _, f in d.bag do if type(f) == "table" then note(d.book, f.name, f.kg) end end
+	end
+	for name, b in d.book do if type(b) ~= "table" or type(b.n) ~= "number" or type(b.kg) ~= "number" then d.book[name] = nil end end
 	local first = Goods.UMBRELLAS[1].key
 	d.umbrellas[first] = true
 	if not d.umbrellas[d.umbrella or ""] then d.umbrella = first end
@@ -119,6 +130,10 @@ function RULES.catch(p, name, kg)
 	pay(p, Goods.worth(k, kg))
 	table.insert(bag, 1, {name = name, kg = math.round(kg * 10) / 10})
 	if #bag > Goods.BAG then table.remove(bag) end
+	note(p.data.book, name, bag[1].kg)
+	local kinds = 0
+	for known in p.data.book do if Goods.FISH[known] then kinds += 1 end end
+	for _, g in Goods.BOOK do if kinds >= g[1] and once(p, "book" .. g[1]) then p.data.coins += g[2] end end
 	local job = p.data.job
 	if job and job.fish == name then
 		job.got += 1
@@ -136,10 +151,25 @@ function RULES.job(p) -- take one from the board in town. You keep it until it's
 	local j = pick[math.random(#pick)]
 	p.data.job = {fish = j.fish, n = j.n, pay = j.pay, got = 0}
 end
+local function inJungle(at) -- the only place at home with chests on land
+	local j = workspace.Worlds:FindFirstChild("Jungle")
+	return j ~= nil and ((at - j:GetAttribute("Center")) * Vector3.new(1, 0, 1)).Magnitude < 700
+end
 function RULES.chest(p, at, worth)
-	if typeof(at) ~= "Vector3" or at.Y > -9 and at.Y < 2000 or not between(worth, 1, 90) or not near(p, at, 40) then return end
+	if typeof(at) ~= "Vector3" or at.Y > -9 and at.Y < 2000 and not inJungle(at) or not between(worth, 1, 90) or not near(p, at, 40) then return end
 	if rested(p, "chest", 1.5) and rested(p, ("%d %d"):format(at.X // 8, at.Z // 8), 170) then pay(p, math.round(worth)) end
 end
+function RULES.drift(p, at, what) -- something you fished out of the sea. They come one at a time, so six at once and then one every seven seconds is more than anybody finds
+	local worth = type(what) == "string" and Goods.DRIFT[what]
+	if not worth or typeof(at) ~= "Vector3" or math.abs(at.Y) > 12 or not near(p, at, 70) then return end
+	local now = os.clock()
+	p.float = math.min((p.float or 6) + (now - (p.floatAt or now)) / 7, 6)
+	p.floatAt = now
+	if p.float < 1 or what == "Chest" and not rested(p, "raft", 60) then return end
+	p.float -= 1
+	pay(p, worth)
+end
+function RULES.whale(p) if once(p, "whale") then p.data.coins += Goods.WHALE end end
 function RULES.isle(p, key)
 	local f = type(key) == "string" and key ~= "Home" and workspace.World:FindFirstChild(key)
 	local at = f and f:GetAttribute("Center")
@@ -149,7 +179,7 @@ function RULES.isle(p, key)
 end
 function RULES.world(p, key) -- another world, the first time
 	local f = type(key) == "string" and workspace.Worlds:FindFirstChild(key)
-	local there = f and near(p, f:GetAttribute("Center"), 700)
+	local there = f and near(p, f:GetAttribute("Center"), key == "Jungle" and 950 or 700) -- by boat you're there before you land
 	if key == "Hole" then -- any of the blue holes
 		task.wait(0.6)
 		for _, h in workspace.World.Holes:GetChildren() do there = there or near(p, h:GetAttribute("At"), 150, 1) end
@@ -206,7 +236,7 @@ ask.OnServerInvoke = function(player, what, ...)
 		if not ok then warn("PlayerSaves: " .. tostring(err)) end
 	end
 	local d = p.data
-	return {coins = d.coins, umbrella = d.umbrella, umbrellas = d.umbrellas, boats = d.boats, isles = d.isles, done = d.done, bag = d.bag, look = d.look, job = d.job, failed = p.failed}
+	return {coins = d.coins, umbrella = d.umbrella, umbrellas = d.umbrellas, boats = d.boats, isles = d.isles, done = d.done, bag = d.bag, book = d.book, look = d.look, job = d.job, failed = p.failed}
 end
 function Saves.hasBoat(player, key)
 	local p = live[player]

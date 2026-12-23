@@ -32,6 +32,7 @@ local Sound, World, Fish = get("PuddleSound"), get("PuddleWorld"), get("PuddleFi
 local Boat, Puppet, Guide = get("PuddleBoat"), get("PuddlePuppet"), get("PuddleGuide")
 local Other = get("PuddleOther")
 local Jobs = get("PuddleJobs")
+local New = {Names = get("PuddleNames"), Chart = get("PuddleChart"), Gear = get("PuddleGear"), Moves = get("PuddleMoves"), Sea = get("PuddleSea"), Book = get("PuddleBook")} -- in one table: a script can only have 200 names of its own, and this one is nearly there
 local Town = script.Parent:FindFirstChild("PuddleTown") and get("PuddleTown")
 
 local CFG = {
@@ -115,14 +116,38 @@ local POCKET = {dens = 0.4, haze = 2.6, col = rgb(64, 140, 184), decay = rgb(28,
 local function deep(d) -- darker the deeper you go
 	return {dens = 0.4 + 0.16 * d, haze = 2.6, col = rgb(72, 160, 196):Lerp(rgb(16, 44, 82), d), decay = rgb(34, 104, 150):Lerp(rgb(8, 24, 52), d), expo = 0.1 - 0.75 * d, amb = rgb(142, 174, 188):Lerp(rgb(74, 98, 136), d), tint = rgb(212, 241, 246):Lerp(rgb(176, 206, 240), d), wet = true}
 end
+-- between home and the jungle the light changes bit by bit. t: see Other.near
+local OURS = {Terrain = {WaterTransparency = 0.2, WaterColor = SEA_COLOR}, Grade = {Contrast = 0.04}} -- at home these come from mood, not from the place
+local function between(t)
+	local a, b, k, wet = AIR, Other.LOOK.Jungle.air, math.min(t, 1), math.clamp(t - 1, 0, 1)
+	local m = {clock = DAY + ((b.clock or DAY) - DAY) * k, more = {}}
+	for p, v in a do
+		if type(v) == "number" then m[p] = v + (b[p] - v) * k elseif typeof(v) == "Color3" then m[p] = v:Lerp(b[p], k) end
+	end
+	for name, props in b.more do
+		local was, now = usual[PIECE[name] or 0], {}
+		for p, v in was and props or {} do
+			local from, q = OURS[name] and OURS[name][p] or was[p], name == "Terrain" and wet or k
+			if was.Enabled == false and (p == "Intensity" or p == "Cover" or p == "Density") then from = 0 end
+			if type(v) == "number" then now[p] = from + (v - from) * q elseif typeof(v) == "Color3" then now[p] = from:Lerp(v, q) else now[p] = q > 0 and v end
+		end
+		m.more[name] = now
+	end
+	return m
+end
 local function mood(kind, depth, look)
 	depth = math.floor((depth or 0) * 30 + 0.5) / 30
 	if kind == moodKind and depth == moodDepth then return end
 	moodKind, moodDepth = kind, depth
-	local m = look or kind == "air" and AIR or kind == "pocket" and POCKET or deep(depth)
+	local m = look or kind == "air" and AIR or kind == "pocket" and POCKET or kind == "near" and between(depth / 4) or deep(depth)
 	local wet = m.wet == true
 	soaked = wet
-	if dressed then for i, props in usual do for k, v in props do i[k] = v end end end
+	if dressed then -- everything back, but nothing that changes again right away
+		for name, i in PIECE do
+			local new = m.more and m.more[name]
+			for k, v in usual[i] or {} do if not new or new[k] == nil then i[k] = v end end
+		end
+	end
 	dressed = m.more ~= nil
 	if air then air.Density, air.Haze, air.Color, air.Decay = m.dens, m.haze, m.col, m.decay end
 	Lighting.ExposureCompensation, Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.ClockTime = m.expo, m.amb, m.amb, m.clock or DAY
@@ -146,7 +171,21 @@ Boat.solid(World.solid())
 Wind.start(street, HOME.under)
 Wind.school(kit.Minnow.Core)
 for _, i in World.isles do if i ~= HOME then Wind.isle(i.top, i.under or Instance.new("Folder"), i.at, i.r) end end
-UI.buildMap(World.isles, World.holes)
+-- the map in PuddleUI ends before the jungle, so everything goes onto it a bit smaller
+local SMALL = 0.756
+local function onMap(p) return V(-50, 0, -80) + (p - V(470, 0, -495)) * SMALL end
+local dot = {key = "Pinewatch", title = "The Jungle", at = onMap(Other.places.Jungle.center), r = 690 * SMALL} -- the jungle on the map, as green as Pinewatch
+do
+	local all = table.clone(World.isles)
+	table.insert(all, setmetatable({key = "Jungle", at = Other.places.Jungle.center, r = 660}, {__index = dot}))
+	New.Names.build(all)
+	New.Sea.build(World.isles, World.holes)
+	New.Book.build(World.isles)
+	local isles, holes = {dot}, {}
+	for _, i in World.isles do table.insert(isles, setmetatable({at = onMap(i.at), r = i.r * SMALL}, {__index = i})) end
+	for _, h in World.holes do table.insert(holes, {at = onMap(h.at), r = h.r * SMALL}) end
+	UI.buildMap(isles, holes)
+end
 
 ---------------------------------------------------------------- umbrella + line
 local openU, stick, a0, a1, line
@@ -168,6 +207,7 @@ local function equip(i) -- always builds a fresh umbrella and line, so nothing d
 	openU.Parent, stick.Parent = workspace, workspace
 	if rig then rig:setGear(openU, stick, a.CFrame, b.CFrame) end
 	a0.Position, a0.Parent, a1.Parent, line.Parent = V(0.4, stick.Size.Y / 2, 0), stick, stick, stick
+	New.Gear.dress(UMBRELLAS[i], openU, stick)
 	reflect()
 	breath = math.min(breath, lungs())
 	UI.umbrella(i)
@@ -206,9 +246,15 @@ UI.buildShop(UMBRELLAS, kit, function(i)
 	end
 	UI.refreshShop(UMBRELLAS, have, equipped, coins)
 end)
+New.Gear.shelf(UMBRELLAS)
 
 ---------------------------------------------------------------- boats and docks
 local dockAt = HOME
+local docks = table.clone(World.isles)
+do -- the pier on the jungle's beach
+	local spot = Other.places.Jungle.folder:FindFirstChild("BoatSpot", true)
+	if spot then table.insert(docks, {key = "Jungle", title = Other.places.Jungle.title, dock = spot}) end
+end
 UI.buildBoats(Boat.LIST, RS.Boats, function(i)
 	local b = Boat.LIST[i]
 	if not Boat.have[b.key] then
@@ -227,7 +273,7 @@ UI.buildBoats(Boat.LIST, RS.Boats, function(i)
 		Boat.launch(b.key, at)
 	end)
 end)
-for _, i in World.isles do
+for _, i in docks do
 	local stand = i.dock and i.dock:GetAttribute("Stand")
 	if stand then
 		local at = Instance.new("Attachment")
@@ -256,7 +302,7 @@ Prompts.PromptTriggered:Connect(function(p)
 		UI.refreshShop(UMBRELLAS, have, equipped, coins)
 		UI.openShop(not UI.shopOpen())
 	elseif p.Name == "DockPrompt" then
-		for _, i in World.isles do if i.prompt == p then dockAt = i end end
+		for _, i in docks do if i.prompt == p then dockAt = i end end
 		UI.refreshBoats(Boat.LIST, Boat.have, coins)
 		UI.openBoats(UI.anyOpen() ~= "Boats")
 	elseif p.Name == "JobPrompt" then Jobs.ask()
@@ -303,6 +349,23 @@ World.onChest = function(worth, at)
 	Sound.tune({0, 4, 7, 12, 16}, 0.09)
 end
 
+New.Sea.onFind = function(name, at) -- something from the sea
+	coins += Goods.DRIFT[name]
+	Save.tell("drift", at, name)
+	showBag()
+	if name == "Bottle" then New.Sea.letter() else UI.shout("+" .. Goods.DRIFT[name] .. " coins!", rgb(255, 222, 120)) end
+	Sound.play(name == "Duck" and "frog" or "plank", {pitch = name == "Duck" and 2.4 or 1})
+	if name == "Chest" then task.delay(0.3, Sound.play, "sparkle") end
+	Sound.tune(name == "Chest" and {0, 4, 7, 12, 16} or {4, 9, 12}, 0.09, 0.8)
+end
+New.Sea.onWhale = function()
+	coins += Goods.WHALE
+	Save.tell("whale")
+	showBag()
+	UI.shout("You met the whale! +" .. Goods.WHALE .. " coins", rgb(150, 214, 250))
+	Sound.tune({0, 7, 12, 16, 19}, 0.13)
+end
+
 ---------------------------------------------------------------- letting go, and crossing between the worlds
 local function release() -- back to normal Roblox swimming
 	if mover then mover.Enabled, turner.Enabled = false, false end
@@ -329,9 +392,9 @@ local function jolt(turn) -- when you come out on the other side. turn: which wa
 	cam.FieldOfView = 100
 	TweenService:Create(cam, TweenInfo.new(0.7, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {FieldOfView = 70}):Play()
 end
-local function go(newState, pos, pud, to) -- to: the other world, if that's where you're going
+local function go(newState, pos, pud, to, turn) -- to: the other world, if that's where you're going. turn: which way to look
 	unhook()
-	local turn = to and to.face or not to and place and place.wild and leftAt and (pos - leftAt) * V(1, 0, 1) -- which way to look: at the camp, or away from the gate
+	turn = to and to.face or turn
 	state, place, enterAt, rollFrom = newState, to, os.clock(), math.pi
 	Other.show(to) -- before you get there
 	here = pud and pud.isle or nil
@@ -401,6 +464,7 @@ local function landed(c) -- you caught it
 	Sound.tune(k.value >= 40 and {0, 4, 7, 12, 16, 19, 24} or {0, 4, 7, 12}, 0.08)
 	if k.value >= 40 then task.delay(0.3, Sound.play, "sparkle") end
 	UI.shout(("You caught a %s at %.1fkg!"):format(k.name, kg), k.color)
+	New.Moves.caught(k)
 end
 local function radiusOf(p)
 	local base, close = p:GetAttribute("Radius"), p:GetAttribute("CloseAt")
@@ -411,10 +475,10 @@ local function flat(a, b) return ((a - b) * V(1, 0, 1)).Magnitude end
 
 ---------------------------------------------------------------- the other worlds: in and out
 local seenWorlds = {}
-local function curtained(to, hello) -- a forest needs a moment. Until it stands you look at the same curtain as at the start
+local function curtained(to, hello) -- hello: nil if you've only been away for a moment. A forest needs a moment. Until it stands you look at the same curtain as at the start
 	local body, from, rough = hrp, os.clock(), os.clock()
 	UI.loading(true)
-	UI.gui.Curtain.Frame.Word.Text = "Growing the forest..."
+	for _, c in UI.gui:GetChildren() do if c.Name == "Curtain" and c:FindFirstChild("Frame") then c.Frame.Word.Text = "Growing the forest..." end end -- the last one may still be fading
 	hum.WalkSpeed, hum.JumpHeight, Other.behind = 0.1, 0, true
 	task.spawn(function()
 		local here = true
@@ -429,35 +493,67 @@ local function curtained(to, hello) -- a forest needs a moment. Until it stands 
 		if not here then return end
 		hum.WalkSpeed, enterAt = legs(), os.clock()
 		Graphics.settle()
+		if not hello then return end
 		hrp.CFrame = CFrame.lookAlong(hrp.Position, to.face)
 		jolt(to.face)
 		hello()
 	end)
 end
-function visit(to)
-	if not to then return end
-	leftAt = leftAt or hrp.Position
-	go("other", to.drop, nil, to)
+local function greet(to) -- the first time you get there is worth something
 	local first = not seenWorlds[to.key]
 	seenWorlds[to.key] = true
+	if to.wild then dot.seen = true end
 	if first then
 		coins += Goods.WORLD
 		Save.tell("world", to.key)
 		showBag()
 	end
-	local function hello()
+	return function()
 		UI.arrive(to.title, first and "New world!  +" .. Goods.WORLD .. " coins" or nil)
 		Sound.tune(first and {0, 5, 9, 12, 17, 21} or {0, 7, 12}, first and 0.1 or 0.12, not first and 0.6 or nil)
 		if first then Sound.play("sparkle") end
 	end
+end
+function visit(to)
+	if not to then return end
+	leftAt = not to.wild and (leftAt or hrp.Position) or nil -- the jungle is on the map, the other worlds aren't
+	go("other", to.drop, nil, to)
+	local hello = greet(to)
 	if to.wild then curtained(to, hello) else hello() end
 end
-local function comeHome(why) -- with your catch, if you were bringing one
+-- The jungle lies in the same sea as home. Near its coast its own rules count, however you got there: you can swim, and there are lakes at every height
+local JUNGLE, hailed = Other.places.Jungle, -99
+local BEACH, OUT = nil, nil -- in front of its gate at home, and which way that is
+for _, w in Other.ways do if w.to == "Jungle" then BEACH, OUT = (w.cf * CFrame.new(0, 0, 10)).Position, w.cf:VectorToWorldSpace(Vector3.zAxis) end end
+local function border(pos, now, riding)
+	local d = (state == "street" or place == JUNGLE) and Other.coast(pos)
+	if state == "street" and d > -120 then
+		state, place, here, inSea, under = "other", JUNGLE, nil, false, false
+		if rig then rig:shelter(false) end
+		Graphics.settle("wild")
+		if now - hailed > 60 then greet(JUNGLE)() end
+	elseif place == JUNGLE and d < -150 then
+		if inSea and rig then rig:swim(false) end
+		state, place, inSea, under = "street", nil, false, false
+		Graphics.settle("home")
+	else
+		if place == JUNGLE then hailed = now end
+		return
+	end
+	if not riding then hum.WalkSpeed = legs() end
+end
+local function comeHome(why, gate) -- with your catch, if you were bringing one. gate: through the water in the jungle camp, that always leads to the beach at home
 	local c = hooked and tired and not why and hooked or nil
 	local lost = hooked and not c
-	local aboard = leftBoat > 0 and Boat.alive()
-	go("street", aboard and Boat.model.PrimaryPart.Position + V(0, 5, 0) or lastDry)
+	local aboard = not gate and leftBoat > 0 and Boat.alive()
+	if gate and BEACH then lastDry = BEACH end
+	go("street", aboard and Boat.model.PrimaryPart.Position + V(0, 5, 0) or lastDry, nil, nil, gate and OUT or nil)
 	leftBoat, leftAt = -99, nil
+	border(hrp.Position, os.clock(), aboard)
+	if place == JUNGLE and not aboard and not Other.stands() then -- back on its shore, but the forest went to sleep while you were away
+		Other.show(JUNGLE)
+		curtained(JUNGLE)
+	end
 	Weather.crown(hrp.Position - V(0, 2, 0), 1, 5)
 	if aboard then
 		local at = lastDry
@@ -473,9 +569,9 @@ local function comeHome(why) -- with your catch, if you were bringing one
 	end
 end
 local shoreCast = RaycastParams.new()
-shoreCast.FilterType, shoreCast.IgnoreWater, shoreCast.FilterDescendantsInstances = Enum.RaycastFilterType.Include, true, {street, workspace.World}
+shoreCast.FilterType, shoreCast.IgnoreWater, shoreCast.FilterDescendantsInstances = Enum.RaycastFilterType.Include, true, {street, workspace.World, workspace.Terrain, workspace:WaitForChild("Worlds")}
 local function ashore(pos) -- hopping out of a boat: onto the dock, or the nearest bit of land you could jump to
-	for _, i in World.isles do
+	for _, i in docks do
 		local stand = i.dock and i.dock:GetAttribute("Stand")
 		if stand and flat(stand, pos) < 44 then return stand + V(0, 1, 0) end
 	end
@@ -509,6 +605,7 @@ end
 local met = false
 Save.listen(function(s) -- its numbers always win over what this screen made of it
 	coins, rangIt = s.coins, s.done.bell == true
+	New.Book.learn(s)
 	for i, u in UMBRELLAS do
 		have[i] = s.umbrellas[u.key]
 		if u.key == s.umbrella and i ~= equipped then equip(i) end
@@ -520,6 +617,8 @@ Save.listen(function(s) -- its numbers always win over what this screen made of 
 		Graphics.load(s.look)
 		for _, i in World.isles do i.seen = i.seen or s.isles[i.key] end
 		for key in s.done do if key:sub(1, 6) == "world_" then seenWorlds[key:sub(7)] = true end end
+		New.Sea.met = s.done.whale == true
+		dot.seen = seenWorlds.Jungle
 		for n = #s.bag, 1, -1 do
 			local k = Fish.KINDS[s.bag[n].name]
 			if k then table.insert(bag, 1, {name = k.name, kg = s.bag[n].kg, color = k.color}) putInTank(k) end
@@ -673,12 +772,28 @@ function begin()
 end
 
 ---------------------------------------------------------------- puddle windows
-local function wetness() return rain > 0 and math.clamp(rain / 40, 0.25, 1) or 0 end
+local calmed = 0 -- it doesn't rain on the jungle: 0 = far away from it, 1 = there
+local function wetness() return (rain > 0 and math.clamp(rain / 40, 0.25, 1) or 0) * (1 - calmed) end
+local plates, plate = {}, 0 -- the flat sea behind the real water has to change its colour, too
+for _, p in workspace.World:FindFirstChild("FarSea") and workspace.World.FarSea:GetChildren() or {} do table.insert(plates, {p = p, color = p.Color, shine = p.Reflectance}) end
+local function approach(near) -- the chunky clouds and the birds of home fade away when you get close to the jungle
+	local k, c = math.floor(math.min(near, 1) * 40 + 0.5) / 40, math.floor(math.clamp(near - 1, 0, 1) * 40 + 0.5) / 40
+	if k ~= calmed then
+		calmed = k
+		local living = workspace:FindFirstChild("Living")
+		for _, p in living and living:GetDescendants() or {} do if p:IsA("BasePart") then p.LocalTransparencyModifier = k end end
+	end
+	if c ~= plate then
+		plate = c
+		for _, s in plates do s.p.Color, s.p.Reflectance = s.color:Lerp(rgb(96, 134, 150), c), s.shine + (0.12 - s.shine) * c end
+	end
+end
 local buildAt = 0
 local function window(p, side)
 	local up = side == "street"
-	local part, v = up and p.up or p.down, p.isle.view
-	p[side] = Portal.new({part = part, side = up and 1 or -1, content = up and {v.down, v.reef} or {v.up}, offset = V(0, -100 - 2 * part.Position.Y, 0), rim = up and p.rimUp or p.rimDown,
+	local part, v, rim = up and p.up or p.down, p.isle.view, up and p.rimUp or p.rimDown
+	rim.WorldPivot = CFrame.new(part.Position) -- the ring of sand shrinks towards the water, not towards the ground. Or the window's corners stick out of a small puddle
+	p[side] = Portal.new({part = part, side = up and 1 or -1, content = up and {v.down, v.reef} or {v.up}, offset = V(0, -100 - 2 * part.Position.Y, 0), rim = rim,
 		water = up and rgb(46, 142, 190) or rgb(150, 206, 238), ambient = up and rgb(150, 178, 190) or rgb(165, 170, 180), light = V(-0.5, up and 1 or -1, -0.35)})
 	if up and char and rig then p.street:setMe(char, {openU, stick}) end
 end
@@ -687,9 +802,12 @@ local function drawPuddles(dt)
 	local eye, w = cam.CFrame.Position, wetness()
 	local below = state == "below"
 	local sunk = below or eye.Y < (Other.level(place, eye) or place and -1e9 or 0) - 0.3
-	if place and place.look then mood(place.key .. (sunk and "_under" or ""), 0, sunk and place.look.under or place.look.air)
-	elseif below then mood("pocket") elseif sunk then mood("sea", math.clamp((-eye.Y - 18) / 130, 0, 1)) else mood("air") end
-	Wind.update(dt, now, w, sunk or place ~= nil, eye, below)
+	local open = not below and (not place or place.wild)
+	local near = open and Other.near(eye) or 0
+	approach(near)
+	if place and place.look and (sunk or not open) then mood(place.key .. (sunk and "_under" or ""), 0, sunk and place.look.under or place.look.air)
+	elseif below then mood("pocket") elseif sunk then mood("sea", math.clamp((-eye.Y - 18) / 130, 0, 1)) elseif near > 0 then mood("near", near * 4) else mood("air") end
+	Wind.update(dt, now, w, sunk or not below and not open or calmed == 1, eye, below)
 	Other.update(dt, now, place, eye, char, char and rig and {openU, stick} or nil)
 
 	local best, bestD = nil, 60
@@ -730,7 +848,14 @@ local function drawPuddles(dt)
 			p.on = false
 			for _, side in {"street", "below"} do if p[side] then p[side].gui.Enabled = false end end
 		elseif p.d > 520 and (p.street or p.below) then -- far away: throw its windows out, they come back when you do
-			for _, side in {"street", "below"} do if p[side] then p[side]:destroy() p[side] = nil end end
+			for _, side in {"street", "below"} do
+				local q = p[side]
+				if q then
+					if q.rim then q.rim:ScaleTo(q.rimScale) end -- the next window takes the size of the sand ring as its full size
+					q:destroy()
+					p[side] = nil
+				end
+			end
 		end
 	end
 	Weather.update(dt, eye, cam.CFrame.LookVector, place and 0 or w, sunk, function(at)
@@ -753,7 +878,14 @@ local function drawPuddles(dt)
 	elseif cam.FieldOfView > 70.3 and now - enterAt > 1 then
 		cam.FieldOfView += (70 - cam.FieldOfView) * math.min(1, dt * 5)
 	end
-	UI.drawMap(leftAt or hrp and hrp.Position or eye, cam.CFrame.LookVector, Boat.alive() and Boat.model.PrimaryPart.Position or nil)
+	New.Names.update(dt, Boat.riding or place == JUNGLE and inSea and Other.coast(eye) < -10, state == "street" or place == JUNGLE)
+	do -- dolphins, the whale, and what floats around
+		local i, b = New.Sea.info, Boat.alive() and Boat.model.PrimaryPart or nil
+		i.on, i.riding, i.hull, i.speed = (state == "street" or place == JUNGLE) and not Guide.active and hrp ~= nil, Boat.riding, b, math.abs(Boat.speed or 0)
+		i.wide, i.long, i.me, i.look = b and b.Size.X or 6, Boat.kind and Boat.kind.length or 16, hrp and hrp.Position or eye, cam.CFrame.LookVector
+		New.Sea.update(dt, os.clock())
+	end
+	UI.drawMap(onMap(leftAt or hrp and hrp.Position or eye), cam.CFrame.LookVector, Boat.alive() and onMap(Boat.model.PrimaryPart.Position) or nil)
 end
 
 ---------------------------------------------------------------- the tug of war
@@ -961,8 +1093,9 @@ local function step(dt)
 	if not alive then Sound.update(dt) return end
 
 	local pos = hrp.Position
-	World.update(dt, now, pos, (curtain or now - enterAt < 1.5) and 900 or 60, place ~= nil)
+	World.update(dt, now, pos, (curtain or now - enterAt < 1.5) and 900 or 60, place ~= nil and not place.wild)
 	local riding = Boat.update(dt, now, hum)
+	border(pos, now, riding)
 	if riding ~= wasRiding then
 		wasRiding = riding
 		if riding then
@@ -998,8 +1131,11 @@ local function step(dt)
 	Fish.update(now, dt, pos, {who = hooked, tired = tired, pull = pulling, share = hooked and math.max(energy, 0) / hooked.kind.energy or 0, steer = steer, at = pos})
 
 	-- where you come back to, and all the other water
+	if (state == "street" or place == JUNGLE) and not riding and not inSea and hum.FloorMaterial ~= Enum.Material.Air and hum.FloorMaterial ~= Enum.Material.Water and pos.Y > 2 and not Other.close(pos) then
+		lastDry = pos + V(0, 1, 0)
+		if now - leftBoat > 4 then leftBoat = -99 end
+	end
 	if state == "street" and not riding then
-		if hum.FloorMaterial ~= Enum.Material.Air and hum.FloorMaterial ~= Enum.Material.Water and pos.Y > 2 and not Other.close(pos) then lastDry = pos + V(0, 1, 0) if now - leftBoat > 4 then leftBoat = -99 end end
 		if not noDive and not Guide.active and now - enterAt > 1.2 then
 			for _, w in Other.ways do if (w.at - pos).Magnitude < 16 and Other.inside(w, pos) then Other.splash(w) visit(Other.places[w.to]) return end end
 		end
@@ -1019,7 +1155,7 @@ local function step(dt)
 		if not hooked or tired then
 			for _, w in place.ways do
 				if now - enterAt > 1.2 and Other.inside(w, pos) then
-					if w.to == "Home" then comeHome() else
+					if w.to == "Home" then comeHome(nil, place.wild) else
 						local c = hooked
 						visit(Other.places[w.to])
 						if c then landed(c) end
@@ -1085,7 +1221,7 @@ local function step(dt)
 	local _, off = World.nearest(pos)
 	local dip, hum2 = soaked, place and Other.HUM[place.key]
 	Sound.loop("rain", hum2 and hum2[1] == "rain" and hum2[2] or state == "street" and not dip and wetness() * 0.9 or 0, hum2 and hum2[1] == "rain" and hum2[3] or 1)
-	Sound.loop("sea", hum2 and hum2[1] == "sea" and hum2[2] or state == "street" and not dip and math.clamp(1 - math.abs(off) / 160, 0.45, 1) or 0, hum2 and hum2[1] == "sea" and hum2[3] or 1)
+	Sound.loop("sea", hum2 and hum2[1] == "sea" and hum2[2] or state == "street" and not dip and math.clamp(1 - math.abs(off) / 160, 0.45, 1) or place == JUNGLE and not dip and math.clamp(1 - Other.coast(pos) / 150, 0, 1) or 0, hum2 and hum2[1] == "sea" and hum2[3] or 1)
 	Sound.loop("gulls", state == "street" and not dip and off < 60 and rain <= 20 and 1 or 0)
 	Sound.loop("deep", dip and 1 or 0)
 	Sound.update(dt)
@@ -1098,6 +1234,7 @@ local function step(dt)
 		act.grounded = on ~= Enum.HumanoidStateType.Freefall and on ~= Enum.HumanoidStateType.Jumping
 		act.aim = hooked and (hooked.pos - hrp.Position).Unit or nil
 		rig:update(dt, act)
+		New.Moves.update(dt, rig, act, hum, hrp, Guide.active or UI.anyOpen() ~= nil)
 		local k = math.floor(rig.stride / math.pi)
 		if k ~= lastStep then
 			lastStep = k
@@ -1110,7 +1247,7 @@ local function step(dt)
 		end
 	end
 	Guide.update(dt, now)
-	if Town then Town.update(dt, now, pos, {rain = rain, storm = CFG.STORM, dry = dry, gap = CFG.DRY, out = not dip, busy = riding or place ~= nil or Guide.active or UI.anyOpen() ~= nil}) end
+	if Town then Town.update(dt, now, pos, {rain = rain, storm = CFG.STORM, dry = dry, gap = CFG.DRY, out = not dip, move = New.Moves.name, busy = riding or place ~= nil or Guide.active or UI.anyOpen() ~= nil}) end
 	Puppet.flush()
 end
 
