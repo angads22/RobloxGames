@@ -549,7 +549,7 @@ local function pier(f)
 	local deck = C(AT + V(x, 2.4, z - 2)) * BACK -- its -Z goes out to sea
 	thing(f, "dock", deck)
 	hard(f, deck * C(0, -0.4, -13), V(7, 0.8, 27))
-	hard(f, deck * C(0, -1, 3) * A(-0.22, 0, 0), V(7, 0.8, 9)) -- from the sand onto the planks
+	hard(f, deck * C(0, -1.35, 3) * A(0.22, 0, 0), V(7, 0.8, 9)) -- from the sand onto the planks
 	thing(f, "crate", at(x - 9, z - 13, 0.5))
 	hard(f, at(x - 9, z - 13, 0.5) * C(0, 1.7, 0), V(3.6, 3.4, 3.6))
 	local spot = ghost(f, "BoatSpot", V(6, 1, 10), C(AT + V(x + 14, 0, z + 34)) * BACK, {Stand = (deck * C(0, 3, -20)).Position})
