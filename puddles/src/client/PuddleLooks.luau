@@ -20,12 +20,13 @@ Looks.CFG = {
 		rise = 0.03, fall = 0.05, second = 0.12, echo = 0.65, -- the two pulses: seconds up, how fast they die, when the second one comes and how strong it is
 		near = 450, far = 800, wide = 70, top = 230, pace = 700, -- studs away, degrees left and right of where you look, cloud height, studs per second the thunder travels
 		thick = {5, 3}, color = rgb(235, 245, 255)},
-	rainbow = {on = true, radius = 300, dist = 620, sink = 0.18, band = 0.035, step = 0.9, clear = 0.55, glow = 0.6, segments = 28, -- sink, band = share of the radius, step = share of a band
+	rainbow = {on = true, radius = 300, dist = 620, sink = 0.18, width = 0.2, clear = 0.3, segments = 30, -- sink, width = share of the radius, clear = how much sky you see through the top of it
+		lines = 24, deep = 6, -- thin lines, so many on top of each other everywhere: the colours melt into each other and both edges are soft
 		wet = 0.45, ease = 2, -- it starts to show when the rain gets weaker than this / seconds
-		colors = {rgb(238, 108, 104), rgb(246, 166, 92), rgb(250, 222, 120), rgb(136, 206, 140), rgb(110, 200, 224), rgb(104, 150, 226), rgb(158, 124, 214)}},
+		colors = {rgb(255, 78, 44), rgb(255, 158, 54), rgb(255, 228, 84), rgb(142, 210, 104), rgb(98, 179, 226), rgb(106, 126, 222), rgb(196, 84, 196)}}, -- stronger than you see them: the blue sky behind softens them
 	glitter = {on = true, count = 26, tries = 40, near = 40, far = 300, wide = 35, height = 120, size = 0.006, clear = 0.1, color = rgb(255, 250, 232)}, -- tries = looks for water per second, size = studs per stud of distance
 	rings = {on = true, count = 8, from = 0.5, to = 2.2, life = 0.5, clear = 0.45},
-	motes = {on = true, count = 28, box = 18, ahead = 14, size = {0.1, 0.22}, colors = {rgb(190, 238, 246), rgb(250, 242, 200)}}, -- box = half its width, ahead = how far in front of your eyes its middle is
+	motes = {on = true, count = 28, box = 16, ahead = 15, size = {0.1, 0.22}, colors = {rgb(190, 238, 246), rgb(250, 242, 200)}}, -- they fill a box: half its width / how far in front of your eyes its middle is
 }
 
 local function mix(a, b, t) return a + (b - a) * t end
@@ -49,7 +50,7 @@ local function tell(i, was, key, v, step)
 end
 
 -- what PuddleWind said last, and the same eased: how stormy it looks, how far you are out of the water
-local wet, sunk, away, pocket, eye = 0, false, false, false, Vector3.zero
+local wet, sunk, away, pocket, dry, eye = 0, false, false, false, false, Vector3.zero
 local damp, air = {x = 0, v = 0}, {x = 1, v = 0}
 
 ---------------------------------------------------------------- making things
@@ -129,7 +130,7 @@ function MAKE.lightning(L)
 	end
 	function heard.thunder(how)
 		local now = os.clock()
-		if now - struck < 1 then return end -- calm: never more than two blinks in a second
+		if how and how.pitch or now - struck < 1 then return end -- with a pitch it's no thunder but the whale's splash. And calm: never more than two blinks in a second
 		struck, power, n, showing = now, clamp(how and how.volume or 1, 0, 1) * (sunk and L.under or 1), 0, nil
 		return sunk and 0 or throw() / L.pace
 	end
@@ -142,7 +143,7 @@ function MAKE.lightning(L)
 		showing = show
 		for i, p in links do
 			local on = show > 0 and i <= n
-			if on then p.Transparency = show == 1 and 0 or 0.5 end
+			p.Transparency = 1 - (on and (i == 1 and 0.4 or i == 2 and 0.75 or 1) * (show == 1 and 1 or 0.5) or 0) -- it comes out of the clouds, so the top is faint
 			move(p, on and spots[i] or AWAY)
 		end
 	end
@@ -155,7 +156,7 @@ function MAKE.tone(T)
 	e.Parent = Lighting
 	return function(_, now)
 		local k, m = smooth(damp.x), air.x
-		local soak = sunk and not away and (1 - m) * (pocket and 1 or clamp(1 + eye.Y / 70, 0, 1)) or 0 -- in the deep the light stops wobbling
+		local soak = sunk and not dry and not away and (1 - m) * (pocket and 1 or clamp(1 + eye.Y / 70, 0, 1)) or 0 -- in the deep the light stops wobbling
 		local wave = soak * (0.6 * sin(now * 2.7) + 0.4 * sin(now * 4.3 + 1))
 		tell(e, was, "Brightness", m * mix(T.bright[1], T.bright[2], k) + T.shimmer * wave + glare * Looks.flash, 0.001)
 		tell(e, was, "Contrast", m * mix(T.contrast[1], T.contrast[2], k), 0.002)
@@ -185,44 +186,53 @@ function MAKE.rays(R) -- same here
 	return function() tell(e, was, "Intensity", (sunk or away) and 0 or R.intensity * (1 - clamp(damp.x, 0, 1)), 0.002) end
 end
 
----------------------------------------------------------------- the rainbow: seven curved beams on one invisible part, always opposite the sun
+---------------------------------------------------------------- the rainbow: thin curved beams on one invisible part, always opposite the sun
+-- They cover the sky, they don't add light to it (LightEmission 0). Light on top of a blue sky gets blue itself: red turns lilac, and white where two lines meet
 local ARCH = {{0, 0}, {0.06, 0}, {0.17, 0.42}, {0.32, 0.85}, {0.5, 1}, {0.68, 0.85}, {0.83, 0.42}, {0.94, 0}, {1, 0}} -- how much of it you see from foot to foot
 function MAKE.rainbow(B)
 	local hub, beams, veils = piece("Bow", V(1, 1, 1), WHITE, 1), {}, {}
-	local glow, level, was = {x = 0, v = 0}, 0, AWAY.Position
-	for i, c in B.colors do
-		local r, w = B.radius * (1 - B.band * B.step * (i - 1)), B.radius * B.band
+	local glow, out, level, was, way = {x = 0, v = 0}, {x = 1, v = 0}, 0, AWAY.Position, nil
+	local step, half = B.radius * B.width / (B.lines + B.deep - 1), (B.deep - 1) / 2
+	for i = 1, B.lines do
+		local r = B.radius - step * (i - 1 + B.deep / 2)
+		local t = clamp((i - 1 - half) / (B.lines - B.deep), 0, 1) * (#B.colors - 1) -- the lines at both edges, where fewer lie on top of each other, keep the first and the last colour
+		local k = min(math.floor(t), #B.colors - 2)
 		local a, b, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
 		a.CFrame, b.CFrame = C(-r, 0, 0) * A(0, 0, PI / 2), C(r, 0, 0) * A(0, 0, -PI / 2) -- both handles pull straight up
 		a.Parent, b.Parent = hub, hub
-		beam.Name, beam.Attachment0, beam.Attachment1 = "Band" .. i, a, b
+		beam.Name, beam.Attachment0, beam.Attachment1 = "Line" .. i, a, b
 		beam.CurveSize0, beam.CurveSize1, beam.Segments = r * 4 / 3, r * 4 / 3, B.segments -- 4 / 3: as close to a half circle as one curve gets
-		beam.Width0, beam.Width1, beam.FaceCamera, beam.ZOffset = w, w, true, (4 - i) * 0.5
-		beam.Color, beam.LightEmission, beam.LightInfluence, beam.Enabled = ColorSequence.new(c), B.glow, 0, false
+		beam.Width0, beam.Width1, beam.FaceCamera, beam.ZOffset = step * B.deep, step * B.deep, true, (B.lines / 2 - i) * 0.25
+		beam.Color = ColorSequence.new(B.colors[k + 1]:Lerp(B.colors[k + 2], t - k))
+		beam.LightEmission, beam.LightInfluence, beam.Enabled = 0, 0, false
 		beam.Parent = hub
 		beams[i] = beam
 	end
 	local function veil(k) -- 0 to 50
 		if not veils[k] then
 			local keys = {}
-			for i, s in ARCH do keys[i] = NumberSequenceKeypoint.new(s[1], 1 - s[2] * (1 - B.clear) * k / 50) end
+			for i, s in ARCH do keys[i] = NumberSequenceKeypoint.new(s[1], (1 - s[2] * (1 - B.clear) * k / 50) ^ (1 / B.deep)) end -- the root: only all lines together are this strong
 			veils[k] = NumberSequence.new(keys)
 		end
 		return veils[k]
 	end
 	return function(dt, now)
 		chase(glow, clamp(1 - wet / B.wet, 0, 1), B.ease, dt)
-		local k = (sunk or away) and 0 or round(clamp(glow.x, 0, 1) * 50)
+		chase(out, sunk and 0 or 1, dry and B.ease or Looks.CFG.tone.dive, dt) -- gone at once when you dive, slowly on the jungle
+		local k = (pocket or away) and 0 or round(clamp(glow.x * out.x, 0, 1) * 50)
 		if k ~= level then
 			local look = k > 0 and veil(k)
 			for _, beam in beams do
 				if look then beam.Transparency = look end
 				if (k > 0) ~= (level > 0) then beam.Enabled = k > 0 end
 			end
+			if level == 0 then way = nil end
 			level = k
 		end
 		if k == 0 then return end
-		local dir = -sun(now)
+		local goal = -sun(now)
+		way = way and way:Lerp(goal, 1 - exp(-dt * 1.5)) or goal -- on the way to the jungle the sun moves
+		local dir = way.Magnitude > 0.1 and way.Unit or goal
 		local at = V(eye.X, -B.sink * B.radius, eye.Z) + dir * B.dist
 		if (at - was).Magnitude > 0.05 then
 			was = at
@@ -234,7 +244,11 @@ end
 ---------------------------------------------------------------- the sun on the sea: little flakes that turn over and catch the light
 function MAKE.glitter(G)
 	local list, last, purse = {}, 0, 0
-	for i = 1, G.count do list[i] = {p = piece("Glint" .. i, V(0.5, 0.2, 0.05), G.color, G.clear), at = 0, life = 0} end
+	for i = 1, G.count do -- each keeps to its own distance, so its size never has to change
+		local d = G.near * (G.far / G.near) ^ rng:NextNumber()
+		local z = d * G.size * rng:NextNumber(0.7, 1.3)
+		list[i] = {p = piece("Glint" .. i, V(z, z * 0.4, 0.05), G.color, G.clear), far = d, at = 0, life = 0}
+	end
 	local sea = RaycastParams.new()
 	sea.FilterType, sea.IgnoreWater, sea.FilterDescendantsInstances = Enum.RaycastFilterType.Include, false, {workspace.Terrain}
 	return function(dt, now)
@@ -245,12 +259,10 @@ function MAKE.glitter(G)
 			last = last % #list + 1
 			local s = list[last]
 			if s.life > 0 then continue end
-			local d, a, f = G.near * (G.far / G.near) ^ rng:NextNumber(), rad(G.wide) * (rng:NextNumber() - rng:NextNumber()), sun(now)
+			local d, a, f = clamp(s.far * rng:NextNumber(0.9, 1.1), G.near, G.far), rad(G.wide) * (rng:NextNumber() - rng:NextNumber()), sun(now)
 			local to = V(f.X * cos(a) - f.Z * sin(a), 0, f.X * sin(a) + f.Z * cos(a))
 			local hit = workspace:Raycast(V(eye.X, 40, eye.Z) + to * d, V(0, -45, 0), sea)
 			if hit and hit.Material == Enum.Material.Water then
-				local z = d * G.size * rng:NextNumber(0.7, 1.3)
-				s.p.Size = V(z, z * 0.4, 0.05)
 				s.cf, s.at, s.life = CFrame.lookAlong(hit.Position + V(0, 0.35, 0), -to), now, rng:NextNumber(0.25, 0.6)
 			end
 		end
@@ -323,7 +335,7 @@ function MAKE.motes(M)
 			x = rng:NextNumber(0, 2 * H), y = rng:NextNumber(0, 2 * H), z = rng:NextNumber(0, 2 * H), vx = rng:NextNumber(-0.4, 0.4), vy = rng:NextNumber(0.25, 0.9), vz = rng:NextNumber(-0.4, 0.4)}
 	end
 	return function(_, now)
-		if not sunk or away then
+		if not sunk or dry or away then
 			if out then for _, m in list do move(m.p, AWAY) end end
 			out = false
 			return
@@ -335,7 +347,7 @@ function MAKE.motes(M)
 			local x, y, z = (m.x + now * m.vx + wob - corner.X) % (2 * H), (m.y + now * m.vy - corner.Y) % (2 * H), (m.z + now * m.vz - wob - corner.Z) % (2 * H)
 			local at = corner + V(x, y, z)
 			-- clear at the walls of the box, where they jump to the other side, and right in front of your eyes
-			local seen = (1 - air.x) * clamp((H - max(abs(x - H), abs(y - H), abs(z - H))) / 4, 0, 1) * clamp(((at - eye).Magnitude - 3) / 5, 0, 1)
+			local seen = (1 - air.x) * clamp((H - max(abs(x - H), abs(y - H), abs(z - H))) / 4, 0, 1) * clamp(((at - eye).Magnitude - 4) / 7, 0, 1)
 			tell(m.p, m, "Transparency", 1 - seen * (0.38 + 0.27 * sin(now * m.beat + m.own)), 0.04)
 			move(m.p, m.turn + at)
 		end
@@ -351,10 +363,19 @@ local function build()
 		if act then table.insert(acts, act) end
 	end
 end
+local lakes -- the jungle's map: it knows how high its lakes lie
+local function inLake(at)
+	if lakes == nil then
+		local map = game:GetService("ReplicatedStorage"):FindFirstChild("JungleMap")
+		lakes = map and require(map) or false
+	end
+	return lakes and at.Y < lakes.level(at) - 0.3
+end
 -- rain = 0 to 1, under = your eyes are under water, below = in the world under the puddles
 function Looks.update(dt, now, rain, under, at, below)
 	away = at.Y > Looks.CFG.sky
 	wet, sunk, pocket, eye = clamp(rain, 0, 1), under, below, at
+	dry = under and not below and not away and at.Y > 0 and not inLake(at) -- on the jungle: the game says "under water" everywhere there, so that the storm keeps away
 	if away then sunAt = 0 end -- other worlds have their own sun
 	if not live then build() end
 	chase(damp, wet, Looks.CFG.tone.ease, dt)

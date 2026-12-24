@@ -79,7 +79,7 @@ Key G, or the round button next to the map: Auto, Low, Medium, High, Ultra, or y
 1. Say in your `agents/` file which script you're taking (see `CLAUDE.md` at the top of the repo).
 2. Check that Studio and git match: run `tools/studio_checks.luau` in Studio's edit mode (command bar or your Studio tool), save what it prints as a text file, then `python3 tools/check.py that_file.txt`. If something differs, find out who changed it before you overwrite anything.
 3. Change it in both places, `HANDOFF.md` has the steps for Studio. `default.project.json` is there for Rojo, set to leave everything it doesn't know alone. Nobody has tried it yet, so look at what it wants to change before you accept.
-4. `pip install lupa` once, then `tests/all.sh` (about 3 minutes, plays the tutorial, shop, boats, water portals, jungle, graphics menu, job board, names and map, umbrellas, moves, life at sea, fish book and saving without Studio). Then a real playtest in Studio: this stand-in can't see looks, sound or real physics.
+4. `pip install lupa` once, then `tests/all.sh` (about 3 minutes, plays the tutorial, shop, boats, water portals, jungle, graphics menu, job board, names and map, umbrellas, moves, life at sea, fish book, light and weather effects and saving without Studio). Then a real playtest in Studio: this stand-in can't see looks, sound or real physics.
    To try a changed script without touching `src`: `PUDDLES_OVERRIDE="PuddleWind=/some/PuddleWind.luau" tests/all.sh`.
 5. Check again as in step 2, commit, push.
 
