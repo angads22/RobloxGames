@@ -55,11 +55,22 @@ for _, e in BANK do
 	end
 end
 local rng = Random.new()
+-- f(name, how) hears of every sound just before it starts. If it answers with a number, the sound waits that many seconds (2 at most): lightning first, then thunder
+local ears, start = {}
+function S.listen(f) table.insert(ears, f) end
 -- how: {pitch = 1, volume = 1, note = semitones}
 function S.play(name, how)
 	local e, now = BANK[name], os.clock()
 	if not e or now - e.at < e.gap then return end
 	e.at = now
+	local hold = 0
+	for _, f in ears do
+		local ok, s = pcall(f, name, how)
+		if ok and type(s) == "number" and s > hold then hold = math.min(s, 2) end
+	end
+	if hold > 0 then task.delay(hold, start, e, how) else start(e, how) end
+end
+function start(e, how)
 	local i = rng:NextInteger(1, #e.takes)
 	if i == e.last and #e.takes > 1 then i = i % #e.takes + 1 end -- never the same take twice in a row
 	e.last = i

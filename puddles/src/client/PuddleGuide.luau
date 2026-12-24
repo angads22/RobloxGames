@@ -1,4 +1,4 @@
--- Plop the frog: shows new players around, then leaves. He comes back once, to show that you can dive in the sea.
+-- Plop the frog: shows new players around, then leaves.
 -- Rules he follows: leads the way, points, reacts, 1 to 5 words with a picture, one thing at a time, always a SKIP.
 
 ---------------------------------------------------------------- everything he says
@@ -12,18 +12,11 @@ local STEP = {
 	up = {"Now UP! Swim!", "up", nag = {"Into the light!", "Up, up, UP!"}, key = "Look up and hold W", touch = "Look up and swim", pad = "Look up and swim"},
 	boat = {"I've got a surprise!", "boat", nag = {"This way!", "To the dock!"}},
 	hop = {"This one's YOURS!", "boat", nag = {"Hop in!", "Take a seat!"}, key = "Press E to hop in", touch = "Tap Hop in", pad = "Press X to hop in"},
-	-- the second visit
-	out = {"You can DIVE here!", "down", nag = {"Out you go!", "Jump in the sea!"}, key = "Press Space to hop out", touch = "Tap jump to hop out", pad = "Press A to hop out"},
-	down = {"Look DOWN! Swim!", "down", nag = {"Deeper! Deeper!", "Down, down!"}, key = "Look down and hold W", touch = "Look down and swim", pad = "Look down and swim"},
-	chest = {"A CHEST! Open it!", "chest", nag = {"It's shiny!", "Open it! Open it!"}, key = "Hold E at the chest", touch = "Hold Open at the chest", pad = "Hold X at the chest"},
-	air = {"Now UP! Breathe!", "air", nag = {"Air! Air! Up!", "Breathe, silly!"}, key = "Hold Space to swim up", touch = "Hold jump to swim up", pad = "Hold A to swim up"},
 }
 local CHEER = {"Nice!", "Ha! YES!", "Look at you go!", "Splish splash!", "Ribbit! YES!"}
 local CAUGHT = {"You GOT one!", "fish"}
 local TOWN = {"See that TOWN? Go!", "town"}
 local BYE = {"Bye bye!", "frog"}
-local BACK = {"Hey! I'm BACK!", "frog"}
-local BYE2 = {"Go find more!", "chest"}
 local WAIT_UP = "Come on!"
 local NOPE = {far = "Wait! Other way!", sea = "Wrong water, silly!", rest = "Let go! REST!", again = "Again! PULL!"}
 local BONK = {"Ouch! Bonk!", "Mind the rocks!"}
@@ -33,7 +26,7 @@ local ORDER = {"umbrella", "puddle", "splash", "fish", "pull", "up", "boat"} -- 
 local GIFT = require(game:GetService("ReplicatedStorage"):WaitForChild("PuddleGoods")).GIFT -- coins, whether you finish or skip
 
 ---------------------------------------------------------------- the guide
-local G = {active = false, hint = nil, finished = false, taught = false}
+local G = {active = false, hint = nil, finished = false}
 local RunService, UIS, Tween = game:GetService("RunService"), game:GetService("UserInputService"), game:GetService("TweenService")
 local Puppet = require(script.Parent:WaitForChild("PuddlePuppet"))
 local UI = require(script.Parent:WaitForChild("PuddleUI"))
@@ -303,7 +296,7 @@ local function run(id, o)
 				if not best or d < best - 1.5 then best, idle, stuck = d, 0, 0
 				elseif lost > 0.4 then
 					best, lost = d, 0
-					say(api.inSea() and api.state() == "street" and id ~= "down" and NOPE.sea or NOPE.far, s[2])
+					say(NOPE.far, s[2])
 					wave(1.6)
 				end
 			end
@@ -466,51 +459,6 @@ local function story()
 	return true
 end
 
----------------------------------------------------------------- second visit: diving in the sea
-local function lesson()
-	local at = me()
-	arrive(V(at.X, 0, at.Z) + V(6, -3, 0), true)
-	Sound.play("splash")
-	Weather.crown(V(plop.pos.X, 0.3, plop.pos.Z), 0.8, 5)
-	say(BACK[1], BACK[2])
-	if not wait(1.6) then return end
-	-- a chest close by, so there's always something to find
-	local chest
-	for k = 1, 40 do
-		local a, d = rng:NextNumber(0, 6.28), 12 + k * 0.8
-		local f = World.floor(at.X + math.cos(a) * d, at.Z + math.sin(a) * d)
-		if f and f.Y < -14 and f.Y > -64 then chest = World.bury(f.X, f.Z, 25) if chest then break end end
-	end
-	if not chest then return true end
-	mark(1)
-	local function gone() return not me() or flat(me(), chest.at) > 190 end
-	local function stay(_, p) plop.goal = V(p.X, -2.6, p.Z) + V(7, 0, 3) plop.watch = p plop:turn(p) end
-	if api.riding() and not run("out", {done = function() return not api.riding() or gone() end, tick = stay}) or gone() then return end
-	mark(2)
-	if not run("down", {goal = function() return chest.at end, done = function() return gone() or me().Y < math.max(-12, chest.at.Y + 14) end, tick = function(_, p)
-		plop.goal = p:Lerp(chest.at, 0.4) + V(0, 1, 3)
-		plop.watch = p
-		if (plop.pos - p).Magnitude < 9 and plop.gesture == "idle" then plop.gesture = "point" end
-	end}) or gone() then return end
-	mark(3)
-	if not run("chest", {points = true, goal = function() return chest.at end, done = function() return gone() or chest.open end, tick = function(_, p)
-		plop.goal = chest.at + V(3.5, 1.6, 2)
-		if (plop.pos - chest.at).Magnitude < 6 then plop:turn(chest.at) plop.gesture = "point" end
-		plop.watch = p
-	end}) or gone() then return end
-	if not cheer(0.9) then return end
-	mark(4)
-	if not run("air", {done = function() return gone() or not api.under() end, goal = function() return V(me().X, 0, me().Z) end, tick = function(_, p)
-		plop.goal = V(p.X + 4, math.min(p.Y + 7, -2.6), p.Z + 3)
-		plop.watch = p
-	end}) then return end
-	mark(5)
-	say(BYE2[1], BYE2[2])
-	plop.gesture = "wave"
-	wait(1.8)
-	return true
-end
-
 ---------------------------------------------------------------- start, finish
 local function begin(list, what)
 	if G.active then return end
@@ -558,15 +506,11 @@ function G.none(a) -- no tutorial: just hand over the gift
 	api = a
 	G.over(false)
 end
-function G.again(a, dived) -- you know all this already: no tutorial, no second gift
-	api, G.finished, G.taught = a, true, dived == true
+function G.again(a) -- you know all this already: no tutorial, no second gift
+	api, G.finished = a, true
 	UI.focus(false)
 end
-function G.dive()
-	if G.active or G.taught or not G.finished then return end
-	G.taught = true
-	begin({"boat", "down", "chest", "air"}, lesson)
-end
+function G.wrongWater() if G.active and plop then say(NOPE.sea, "frog") end end -- you fell in the sea
 function G.bonk() if G.active and plop then say(pick(BONK), "frog") end end
 function G.jumped() if G.active and plop and not plop.swims and me() and flat(plop.pos, me()) < 26 then plop:jump() end end
 function G.update(dt, now)

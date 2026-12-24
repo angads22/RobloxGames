@@ -99,12 +99,12 @@ MORE.InputAction = {Enabled = true}
 MORE.ClickDetector = {MaxActivationDistance = 32}
 function MORE_DEFAULTS() end
 local EVENTS = {}
-for w in ("Activated InputBegan InputEnded InputChanged MouseEnter MouseLeave MouseButton1Click MouseButton1Down MouseButton1Up Changed ChildAdded ChildRemoved DescendantAdded DescendantRemoving AncestryChanged Destroying Triggered PromptShown PromptHidden PromptButtonHoldBegan PromptButtonHoldEnded Ended Loaded MouseClick Touched TouchEnded CharacterAdded CharacterRemoving PlayerAdded PlayerRemoving RenderStepped Heartbeat Stepped PreRender PreAnimation PreSimulation PostSimulation StateChanged Died Seated Jumping FreeFalling Running Swimming OnClientEvent OnServerEvent Event JumpRequest LastInputTypeChanged TouchTap TouchTapInWorld WindowFocused WindowFocusReleased Stopped KeyframeReached DescendantRemoved GamepadConnected Pressed Released PromptTriggered Loaded"):gmatch("%S+") do EVENTS[w] = true end
+for w in ("TouchPinch Activated InputBegan InputEnded InputChanged MouseEnter MouseLeave MouseButton1Click MouseButton1Down MouseButton1Up Changed ChildAdded ChildRemoved DescendantAdded DescendantRemoving AncestryChanged Destroying Triggered PromptShown PromptHidden PromptButtonHoldBegan PromptButtonHoldEnded Ended Loaded MouseClick Touched TouchEnded CharacterAdded CharacterRemoving PlayerAdded PlayerRemoving RenderStepped Heartbeat Stepped PreRender PreAnimation PreSimulation PostSimulation StateChanged Died Seated Jumping FreeFalling Running Swimming OnClientEvent OnServerEvent Event JumpRequest LastInputTypeChanged TouchTap TouchTapInWorld WindowFocused WindowFocusReleased Stopped KeyframeReached DescendantRemoved GamepadConnected Pressed Released PromptTriggered Loaded"):gmatch("%S+") do EVENTS[w] = true end
 local IMT = getmetatable(old("Folder"))
 local idx, nidx = IMT.__index, IMT.__newindex
 IMT.__index = function(s, k)
 	if EVENTS[k] then local e = rawget(s, "_ev") if not e then e = {} rawset(s, "_ev", e) end if not e[k] then e[k] = SIGNAL() end return e[k] end
-	if k == "AbsoluteSize" then return Vector2.new(100, 100) end
+	if k == "AbsoluteSize" then return Vector2.new(100, 100) elseif k == "AbsolutePosition" then return Vector2.new(0, 0) end
 	return idx(s, k)
 end
 IMT.__newindex = function(s, k, v)

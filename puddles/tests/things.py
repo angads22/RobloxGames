@@ -49,33 +49,6 @@ elif w=='sail':
         print(("%%-10s closest %%.0f in %%.0f s | card: %%s / %%s | coins %%s | seen %%s | gui says %%s"):format("%s", near, os.clock() - t, UI.root.Arrive.Visible and UI.root.Arrive:GetChildren()[1].Text, UI.root.Arrive:GetChildren()[2].Text, UI.root.Corner.Coins.Text, tostring(i.seen or false), tostring(lean() or "-")))
         if Guide.active then UI.gui.Skip.Activated:Fire() STEP(0.3) end'''%(key,key))
     x('BOT.throttle = 0 UI.openMap(true) STEP(1.2) print("map:", UI.mapOpen())')
-elif w=='dive':
-    x('''HRP.CFrame = CFrame.new(-78, 9, 20) STEP(1)
-    local b = workspace.Fleet:GetChildren()[1] b.Seat.HopIn.Triggered:Fire(PLAYER) STEP(0.5)
-    -- sail somewhere with a good depth
-    local spot
-    for a = 0, 6.2, 0.1 do for d = 120, 330, 10 do local x, z = math.cos(a) * d, math.sin(a) * d local f = SIM.floor(x, z) local _, off = World.nearest(Vector3.new(x, 0, z)) if f < -30 and f > -48 and off > 55 and not spot then spot = Vector3.new(x, 0.2, z) end end end
-    print("spot", spot, SIM.floor(spot.X, spot.Z))
-    Boat.model.PrimaryPart.CFrame = CFrame.new(spot) * Boat.model.PrimaryPart.CFrame.Rotation''')
-    x('''STEP(45) note("plop", lean() or saying()) print("guide", Guide.active, lean())''')
-    x('''
-    DIVEBOT = function()
-        local h = Guide.hint or ""
-        note("plop", lean() or saying()) note("hint", h) note("big", UI.root.Big.Text)
-        local pos = HRP.Position
-        BOT.move = Vector3.new(0, 0, 0)
-        if h:match("hop out") then if not HOPAT then HOPAT = os.clock() + 1 end if os.clock() > HOPAT and Boat.riding then BOT.jump = true end return end
-        BOT.jump = false
-        local chest, best for _, c in ipairs(World.chests) do local d = (c.at - pos).Magnitude if not c.open and (not best or d < best) then chest, best = c, d end end
-        if h:match("Look down") then aimAt(chest.at, true) BOT.move = Vector3.new(1, 0, 0)
-        elseif h:match("chest") then
-            if best > 6 then aimAt(chest.at + Vector3.new(0, 2, 0), true) BOT.move = Vector3.new(1, 0, 0) elseif chest.prompt then chest.prompt.Triggered:Fire(PLAYER) end
-        elseif h:match("swim up") then BOT.look = Vector3.new(0.05, 1, 0).Unit BOT.move = Vector3.new(1, 0, 0) end
-    end
-    RUN.PreSimulation:Connect(function() DIVEBOT() end)''')
-    for k in range(20):
-        if not x('STEP(3)') or not L.eval('Guide.active'): break
-    log(); show('lesson over')
 elif w=='town':
     x('''HRP.CFrame = CFrame.new(workspace.World.Town:GetAttribute("Frame") * Vector3.new(74, 8.2, 2)) BOT.look = Vector3.new(-1, -0.2, 0).Unit
     for k = 1, 24 do
