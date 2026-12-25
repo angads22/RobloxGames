@@ -5,6 +5,7 @@ G.ISLAND, G.WORLD, G.BELL, G.GIFT = 10, 20, 25, 15 -- coins for finding an islan
 G.BAG = 7 -- how many catches you carry around
 G.DRIFT = {Bottle = 5, Duck = 8, Crate = 10, Barrel = 12, Chest = 40} -- what floats at sea (PuddleSea) and what you get for it
 G.WHALE = 25 -- for meeting the whale the first time
+G.MOVES = {"Wave", "Cheer", "Dance", "Robot", "Flip", "Twirl", "Sit", "Nap", "Flop"} -- the wheel, in this order (PuddleMoves). The others only get to see what's in here
 G.BOOK = {{5, 40}, {10, 100}, {20, 300}, {28, 1000}} -- the fish book: with that many kinds in it you get that many coins, once. The last number is all of them
 
 -- key = the name it's saved under: never change that one, or people lose their umbrella

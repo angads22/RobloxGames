@@ -19,8 +19,10 @@ local plants = setmetatable({Q = {}, prepare = function(view, tiny) asked(tiny a
 	start = function() asked("start") JUNGLE.on = true end, stop = function() asked("stop") JUNGLE.on = false end}, {__index = function(t, k) local f = function() JUNGLE.calls[k] = (JUNGLE.calls[k] or 0) + 1 end rawset(t, k, f) return f end})
 JUNGLE.Q = plants.Q
 STUBS = {PuddleRig = not REALBODY and Rig or nil, PuddleSound = snd, PuddleJungle = plants}
-local s = Instance.new("Script") s.Name = "BoatServer" s.Parent = game:GetService("ServerScriptService")
-require(s)
+for _, n in ipairs({"BoatServer", "PoseServer"}) do
+	local s = Instance.new("Script") s.Name = n s.Parent = game:GetService("ServerScriptService")
+	require(s)
+end
 PLAYER.Character = BODY(Vector3.new(-34, 9, 36))
 workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(-34, 12, 48), Vector3.new(-34, 9, 36))
 print("puddles", nil)

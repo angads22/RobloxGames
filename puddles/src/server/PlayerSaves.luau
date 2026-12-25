@@ -122,6 +122,9 @@ local function pay(p, n) -- for what the screen says you found: there's a most y
 	p.data.coins += n
 end
 local function between(n, a, b) return type(n) == "number" and n >= a and n <= b end
+local function show(p, what, v) -- the others get to see it, if somebody listens (PoseServer does)
+	if Saves.shown then task.spawn(Saves.shown, p.player, what, v) end
+end
 local RULES = {}
 function RULES.catch(p, name, kg)
 	local k = type(name) == "string" and Goods.FISH[name]
@@ -130,6 +133,7 @@ function RULES.catch(p, name, kg)
 	pay(p, Goods.worth(k, kg))
 	table.insert(bag, 1, {name = name, kg = math.round(kg * 10) / 10})
 	if #bag > Goods.BAG then table.remove(bag) end
+	show(p, "Fish", name)
 	note(p.data.book, name, bag[1].kg)
 	local kinds = 0
 	for known in p.data.book do if Goods.FISH[known] then kinds += 1 end end
@@ -198,6 +202,7 @@ function RULES.umbrella(p, key) -- buys it if you don't have it, then puts it in
 				p.data.umbrellas[key] = true
 			end
 			p.data.umbrella = key
+			show(p, "Umbrella", key)
 		end
 	end
 end
@@ -242,6 +247,10 @@ function Saves.hasBoat(player, key)
 	local p = live[player]
 	return p ~= nil and p.data ~= nil and p.data.boats[key] == true
 end
+function Saves.umbrella(player) -- the one in their hand, nil while the save is still opening
+	local p = live[player]
+	return p and p.data and p.data.umbrella
+end
 
 ---------------------------------------------------------------- coming and going
 local function leave(player)
@@ -262,6 +271,7 @@ local function join(player)
 	if err then warn("Nothing is saved this time: " .. err) end
 	p.kept, p.failed = data ~= nil, err ~= nil and not barred(err)
 	p.data = data or tidy()
+	show(p, "Umbrella", p.data.umbrella)
 	if not player.Parent then return leave(player) end
 	local pause = math.random() * EVERY -- so not everybody saves at the same moment
 	while p.kept and live[player] == p do

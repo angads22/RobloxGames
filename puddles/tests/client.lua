@@ -71,7 +71,7 @@ function require(m)
 		assert(f, e)
 		r = f()
 	end
-	if m.Name:match("^Puddle") or m.Name == "JungleMap" then cache[m] = r end
+	if m.Name:match("^Puddle") or m.Name == "JungleMap" or m.Name == "PlayerSaves" then cache[m] = r end -- both server scripts work with the same saves
 	return r
 end
 Random = {new = function(seed) return require(SS.WorldDef).random(seed or 7) end}
