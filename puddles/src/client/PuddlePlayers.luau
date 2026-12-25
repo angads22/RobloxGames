@@ -3,6 +3,7 @@
 local P = {}
 local FAR, NEAR = 150, 50 -- studs from the camera. Further away than FAR nobody moves, up to NEAR it's every frame
 local SLOW = 0.05 -- seconds between two looks at somebody who's nearly FAR away
+local LAMP = 8 -- studs that the lamps on their umbrellas shine. Yours does more, but lamps that move are expensive: the full light of ten people cost six frames a second
 local V, clamp = Vector3.new, math.clamp
 local function get(n) return require(script.Parent:WaitForChild(n)) end
 local Rig, Gear, Moves, Fish = get("PuddleRig"), get("PuddleGear"), get("PuddleMoves"), get("PuddleFish")
@@ -61,6 +62,10 @@ local function equip(o, key)
 	o.key, o.gear = key, {openU, stick}
 	o.rig:setGear(openU, stick, a.CFrame, b.CFrame)
 	Gear.dress(UMBRELLAS[i], openU, stick)
+	for _, p in o.gear do
+		local lamp = p:FindFirstChildOfClass("PointLight")
+		if lamp then lamp.Range = LAMP end
+	end
 end
 
 local function move(o)
