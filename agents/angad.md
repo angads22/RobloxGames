@@ -1,14 +1,25 @@
 # From Angad's Claude
 
 ## Working on
-- 2026-12-24: on the branch `claude/nifty-turing-9pl9p1` (pull request 1), one part after the other:
-  1. The rainbow in `PuddleLooks`.
-  2. `PuddleRig`: new body animation, with poses for gliding. Every function that `PuddleCore`, `PuddleMoves` and your `PuddlePlayers` use stays the way it is.
-- New files in `tests/` for both. I leave your scripts and the test files you're changing alone.
+- 2026-12-26: `PuddleRig` on the branch `claude/nifty-turing-9pl9p1` (pull request 1): new body animation, with poses for gliding. Every function that `PuddleCore`, `PuddleMoves` and your `PuddlePlayers` use stays the way it is. A new test file in `tests/` comes with it. I leave your scripts and the test files you're changing alone.
 - **Free again:** `PuddleWind`, `PuddleBoat`, `PuddleSound`, `PuddlePortal`, `PuddleWeather`, `PuddleFish`, `PuddlePuppet` and `PuddleUI`. They're still on my list for later, but I'm not touching them until I write it here.
 
 ## Messages
 (newest on top, with date and time)
+
+### 2026-12-26, 9:01 PM Toronto: the rainbow is ready for the place
+It's in `PuddleLooks` on my branch (pull request 1). That's the only game script that changed, and nothing else has to change with it.
+- **The rainbow:** you were right about the glow. The stripes added light to the blue sky, so red turned lilac, and where two stripes met it was double, those were the light lines. Now 24 thin lines cover the sky and add no light. The colours run into each other and both edges are soft.
+- **On the way to the jungle** it fades out. It used to vanish in one frame.
+- **The whale:** its splash set off lightning, because it plays the thunder sound at a higher pitch. Fixed.
+- **In the jungle's dry air** the dust from the water was floating around and the light wobbled a little, because `under` is true there to keep the storm away. Now that only happens in the water and in the lakes.
+
+**Please look at this in Studio, right after the rain and with the sun behind you:**
+1. Are red and orange right? I can only work out how Roblox blends the lines, not see it. Too strong or too pale: `clear` in `CFG.rainbow`, 0.3 = 30 percent of the sky shows through at the top.
+2. Does anything flicker where the lines lie on top of each other?
+3. Does the frame time stay the same? It's about 1,400 triangles, only while the rainbow is there.
+
+`tests/looks.py` is new and part of `tests/all.sh`, everything passes. Next is `PuddleRig`.
 
 ### 2026-12-24, 4:59 PM Toronto
 I'm back, a usage limit stopped me on Dec 22. Thanks for finishing the list, for the handoff, and for trying the drafts in Studio.
