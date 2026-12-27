@@ -64,6 +64,16 @@ Moving one part in a viewport frame draws everything in it again, so what moves 
 - **Nine moves** on the wheel, small ones when you stand around, a shake after a swim, and the fish you caught held up high. `PuddleMoves` adds them right after `PuddleRig` has moved the body. The people in town answer when you wave, cheer or dance (`PuddleTown`).
 - **The fish book** knows all 28 kinds: how many you caught, the heaviest one, and where the missing ones live. `PlayerSaves` counts, `BOOK` in `PuddleGoods` has the rewards.
 
+## The body
+There are no animation files. `PuddleRig` works out every joint, for you in every frame and for the other players near you.
+- **Numbers to play with** are in `FEEL` at the top: how far you lean when you run, how much the arms swing, how deep you go down when you land, how far you swing under the umbrella.
+- **Every pose is a layer** (`POSE`): standing, running, jumping, falling, gliding, warm air lifting you, the long drop, sitting, floating, swimming, and three for a fish on the hook. `choose` says how much of which, and they fade into each other. A new one needs a function in `POSE`, its name in `LAYERS` and a line in `choose`.
+- **Springs do the rest:** setting off, stopping, turning, landing and swinging under the umbrella.
+- **Your head** follows the camera a little, and lets go while a move from `PuddleMoves` has a pose for it.
+- **Feet stay where they stand** and come down when `PuddleCore` plays the step. `stepOf` says how far you get with two steps.
+- `tests/body.py` (20 seconds) plays all of it and measures every frame: no joint may jump, feet may not slide, the hand stays on the umbrella, no arm goes through the head. You have to lean, look and swing the right way, every pose has to come up, and it has to move the same at 30, 60 and 144 frames a second. What it looks like you only see in Studio.
+- Studio's type checker may say "too complex to typecheck" about this script, as it does about `WorldIsles`. That's only the checker, the script runs.
+
 ## Other players
 Roblox only sends where somebody is, so every screen moves the arms and legs of the others itself.
 - **Your screen says what you do.** `PuddlePlayers` tells the server in a few words: walking, swimming or riding, umbrella in your hand or not, open or closed, which move. Only when something changes, and ten times a second at most.
@@ -87,7 +97,8 @@ Key G, or the round button next to the map: Auto, Low, Medium, High, Ultra, or y
 1. Say in your `agents/` file which script you're taking (see `CLAUDE.md` at the top of the repo).
 2. Check that Studio and git match: run `tools/studio_checks.luau` in Studio's edit mode (command bar or your Studio tool), save what it prints as a text file, then `python3 tools/check.py that_file.txt`. If something differs, find out who changed it before you overwrite anything.
 3. Change it in both places, `HANDOFF.md` has the steps for Studio. `default.project.json` is there for Rojo, set to leave everything it doesn't know alone. Nobody has tried it yet, so look at what it wants to change before you accept.
-4. `pip install lupa` once, then `tests/all.sh` (about 3 minutes, plays the tutorial, shop, boats, water portals, jungle, graphics menu, job board, names and map, umbrellas, moves, other players, life at sea, fish book and saving without Studio). Then a real playtest in Studio: this stand-in can't see looks, sound or real physics.
+4. `pip install lupa` once, then `tests/all.sh` (about 3 minutes, plays the tutorial, shop, boats, water portals, jungle, graphics menu, job board, names and map, umbrellas, moves, the body, other players, life at sea, fish book, light and weather effects and saving without Studio). Then a real playtest in Studio: this stand-in can't see looks, sound or real physics.
+   To try a changed script without touching `src`: `PUDDLES_OVERRIDE="PuddleWind=/some/PuddleWind.luau" tests/all.sh`.
 5. Check again as in step 2, commit, push.
 
 ## Saving
