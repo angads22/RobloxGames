@@ -176,9 +176,9 @@ function POSE.run(b, g)
 		put(b, i == 1 and "RLeg" or "LLeg", asin(clamp(reach, -0.9, 0.9)) / D + lean, 0, s * asin(clamp((half * abs(side) - z * side * s) * 0.45 / 2, 0, 0.7)) / D + 1.2 * s + reach * yaw, 0, tuck, -0.5 * tuck * ahead)
 		if i == 1 then g.right = carry else g.left = carry end
 	end
-	local wide, out = mix(17, FEEL.arms, k), mix(5, 9, k)
-	put(b, "RArm", 3 + wide * arms * ahead, 0, out - 13 * k * max(0, arms), 0, 0.05 * k * arms * arms, -0.1 * k * arms)
-	put(b, "LArm", 3 - wide * arms * ahead, 0, -out + 13 * k * max(0, -arms), 0, 0.05 * k * arms * arms, 0.1 * k * arms)
+	local wide, out, fore = mix(17, FEEL.arms, k), mix(5, 9, k) + mix(3, 8, k) * side * side * (1 - 0.6 * cos(2 * (f - mid) - 0.6)), k * abs(ahead) -- sideways the arms open and close with the legs
+	put(b, "RArm", 3 + wide * arms * ahead, 0, out - 13 * fore * max(0, arms), 0, 0.05 * k * arms * arms, -0.1 * fore * arms)
+	put(b, "LArm", 3 - wide * arms * ahead, 0, -out + 13 * fore * max(0, -arms), 0, 0.05 * k * arms * arms, 0.1 * fore * arms)
 end
 -- jumping: you stretch when you push off and pull a knee up on the way. The leg that was ahead goes up
 function POSE.rise(b, g)
@@ -254,7 +254,7 @@ end
 -- swimming: the engine points your body where you're going. The free arm pulls and comes back at the side, the legs kick twice as often, and a wave runs through you from the shoulders to the feet
 local function crawl(b, g)
 	local f = g.kick
-	local s, back = sin(f), max(0, -cos(f))
+	local s, back = sin(f), max(0, -cos(f)) ^ 2
 	local wave, kick = sin(f - 1.2), sin(2 * f - 0.4)
 	put(b, "Root", 4 * sin(f + 0.2), 13 * s, 0)
 	put(b, "Head", 24 - 3 * sin(f + 0.2), -10 * s)
@@ -424,7 +424,7 @@ local function choose(self, s, dt, speed, canopy)
 		goal.tow, goal.float = k, 1 - k
 	elseif mode == "drag" then
 		goal.heave = s.pulling and 1 or 0
-		goal.drag = 1 - goal.heave
+		goal.drag, self.fallV = 1 - goal.heave, 0
 	else
 		self.air = s.grounded and 0 or self.air + dt
 		if self.air < 0.07 then
@@ -458,7 +458,7 @@ local function react(self, dt, lv, ground, hang)
 	local ix = clamp(chase(self.sx, lv.X, 6, dt) - lv.X, -20, 20)
 	local iy = clamp(chase(self.sy, lv.Y, 8, dt) - lv.Y, -45, 45)
 	local iz = clamp(chase(self.sz, lv.Z, 6, dt) - lv.Z, -20, 20)
-	self.ix, self.iy, self.iz = ix, iy, iz
+	self.ix, self.iy, self.iz = clamp(self.sx.v / -3, -20, 20), clamp(self.sy.v / -4, -45, 45), clamp(self.sz.v / -3, -20, 20) -- the same, but softly, for what isn't on a spring: a landing is over in one frame
 
 	-- you lean into it, the arms come later and swing on. In a boat it pushes you back instead
 	local lean = spring(self.lean, iz * (0.9 * sit - FEEL.push * ground), 13 - 6 * sit, 0.6 - 0.25 * sit, dt)
@@ -570,7 +570,7 @@ end
 local function carry(self, s, dt, cf, lv, body, tilt, arm, hang)
 	local G, W, rate, ix, iy, iz = self.G, self.W, self.rate, self.ix, self.iy, self.iz
 	local o, hand = clamp(G.o, 0, 1), arm * V(0, -1, 0)
-	local lift = 18 * W.run.x * self.gait * (1 - o) * clamp(1.5 - G.p / 60, 0, 1) -- running with it closed: the tip stays out of the ground
+	local lift = ((8 + FEEL.lean) * W.run.x * self.gait + (1.4 + FEEL.push) * max(iz, 0)) * (1 - o) * clamp(1.5 - G.p / 60, 0, 1) -- leaning ahead with it closed: the tip stays out of the ground
 	local grip = A((G.ux + lift + iz * mix(-0.9, 1, o) + iy * mix(0.4, 0, o)) * D, 0, (G.uz + ix * 0.8 + clamp(rate, -4, 4) * -1.5) * D)
 	if hang > 0.001 then -- straight up over you, a little into the way you fly. In a long fall the wind shakes it
 		local wild, t = W.drop.x, self.t
@@ -592,17 +592,17 @@ local function carry(self, s, dt, cf, lv, body, tilt, arm, hang)
 	else
 		self.poleUp, self.poleSide = nil, nil
 	end
-	-- in or out of the water: it starts where it was and always goes the same way round
+	-- in or out of the water: it starts where it was, turns round in your hand and always goes the same way
 	local swap = self.swap
 	if self.wasWet ~= self.inWater then
 		self.wasWet = self.inWater
 		if self.shown then
 			swap.x, swap.v = 1, 0
-			self.fromP, self.fromR = self.shown.Position - at.Position, at.Rotation:Inverse() * self.shown.Rotation
+			self.fromP, self.fromR = self.shown:PointToObjectSpace(hand), at.Rotation:Inverse() * self.shown.Rotation
 		end
 	end
 	if chase(swap, 0, self.settle and 11 or 20, dt) > 0.001 then
-		at = C(at.Position + self.fromP * swap.x) * at.Rotation * C():Lerp(self.fromR, swap.x)
+		at = C(hand) * at.Rotation * C():Lerp(self.fromR, swap.x) * C(-at:PointToObjectSpace(hand):Lerp(self.fromP, swap.x))
 	end
 	self.shown = at
 	self.stickHold.Transform = at * self.stickOff

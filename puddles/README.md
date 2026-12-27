@@ -65,13 +65,13 @@ Moving one part in a viewport frame draws everything in it again, so what moves 
 - **The fish book** knows all 28 kinds: how many you caught, the heaviest one, and where the missing ones live. `PlayerSaves` counts, `BOOK` in `PuddleGoods` has the rewards.
 
 ## The body
-There are no animation files. `PuddleRig` works out every joint in every frame, for you and for everybody you see.
+There are no animation files. `PuddleRig` works out every joint, for you in every frame and for the other players near you.
 - **Numbers to play with** are in `FEEL` at the top: how far you lean when you run, how much the arms swing, how deep you go down when you land, how far you swing under the umbrella.
 - **Every pose is a layer** (`POSE`): standing, running, jumping, falling, gliding, warm air lifting you, the long drop, sitting, floating, swimming, and three for a fish on the hook. `choose` says how much of which, and they fade into each other. A new one needs a function in `POSE`, its name in `LAYERS` and a line in `choose`.
 - **Springs do the rest:** setting off, stopping, turning, landing and swinging under the umbrella.
 - **Your head** follows the camera a little, and lets go while a move from `PuddleMoves` has a pose for it.
-- **Feet stay where they stand** and come down when `PuddleCore` plays the step. `stepOf` says how long a step is.
-- `tests/body.py` (15 seconds) measures all of it: no joint may jump, feet may not slide, the hand stays on the umbrella, no arm goes through the head, at 30, 60 and 144 frames a second. What it looks like you only see in Studio.
+- **Feet stay where they stand** and come down when `PuddleCore` plays the step. `stepOf` says how far you get with two steps.
+- `tests/body.py` (20 seconds) plays all of it and measures every frame: no joint may jump, feet may not slide, the hand stays on the umbrella, no arm goes through the head. You have to lean, look and swing the right way, every pose has to come up, and it has to move the same at 30, 60 and 144 frames a second. What it looks like you only see in Studio.
 - Studio's type checker may say "too complex to typecheck" about this script, as it does about `WorldIsles`. That's only the checker, the script runs.
 
 ## Other players

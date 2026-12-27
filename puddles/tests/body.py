@@ -1,5 +1,5 @@
 # the body itself (the real PuddleRig on the real R6 joints): it stands, walks, runs, jumps, falls, hangs from the umbrella, swims, fishes, sits and rolls. No joint may jump from one frame to the next,
-# feet stay where they stand and come down when you hear the step, the hand stays on the umbrella, no arm goes through the head and no leg through the other. Then: everything the game asks of the rig, other frame rates, hitches, and random things at random moments.
+# feet stay where they stand and come down when you hear the step, the hand stays on the umbrella, no arm goes through the head and no leg through the other. Then: does it lean, look and swing the right way, does every pose come up, everything the game asks of the rig, other frame rates, hitches, and random things at random moments.
 # Changed a pose or a number in FEEL? Run this. The lines with ok tell you how it moves now. The limits are about one and a half times what looked right when they were made
 import run
 from transpile import convert
@@ -17,7 +17,11 @@ local function between(a, b) -- the turn from one CFrame to another: axis and an
 	local r = (a:Inverse() * b).r
 	local x, y, z = r[8] - r[6], r[3] - r[7], r[4] - r[2]
 	local s = math.sqrt(x * x + y * y + z * z)
-	if s < 1e-9 then return UP, r[1] + r[5] + r[9] < 0 and PI or 0 end
+	if s < 1e-6 then
+		if r[1] + r[5] + r[9] > 0 then return UP, 0 end
+		local i = r[1] > max(r[5], r[9]) and 1 or r[5] > r[9] and 2 or 3 -- half a turn: the axis is in the biggest column
+		return (V(r[i], r[3 + i], r[6 + i]) + V(i == 1 and 1 or 0, i == 2 and 1 or 0, i == 3 and 1 or 0)).Unit, PI
+	end
 	return V(x / s, y / s, z / s), math.atan(s, r[1] + r[5] + r[9] - 1)
 end
 getmetatable(C()).Lerp = function(a, b, t) local axis, w = between(a, b) return C(a.Position:Lerp(b.Position, t)) * a.Rotation * CFrame.fromAxisAngle(axis, w * t) end -- the everyday stand-in doesn't really turn
@@ -41,7 +45,7 @@ local function body(without) -- without: a part or a joint that didn't load
 	Instance.new("LocalScript", m).Name = "Animate"
 	return m
 end
-local OPEN, CLOSED = C(0, 1.6, 0), C(0, 0.6, 0) -- the middle of each umbrella part, seen from the middle of the umbrella
+local OPEN, CLOSED, TIP = C(0, 1.6, 0), C(0, 0.6, 0), V(0, -2.5, 0) -- the middle of each umbrella part, and the tip of a closed one, seen from the middle of the umbrella
 local function load_() return assert(load(SRC, "=PuddleRig"))() end
 
 ---------------------------------------------------------------- you: flat ground at height 0, water, a boat, a fish, the sky. Speeds like in PuddleCore, PuddleBoat and PuddleOther
@@ -115,9 +119,9 @@ function P:frame(dt)
 	for _, u in ipairs({self.open, self.stick}) do if u:FindFirstChild("Hold") then u._p.CFrame = self.char.Torso._p.CFrame * (u.Hold.Transform or C()) end end
 	self:look(dt)
 end
--- what a scene may do. Everything counts as if a frame took 1/60 s. turn: degrees a joint turns, jolt: how much that changes at once, shift: studs it moves
-local LIMIT = {turn = {Torso = 10, Head = 10}, jolt = {Torso = 5, Head = 5}, turns = 21, jolts = 12, shift = 0.27}
-local WILD = {turn = {Torso = 32, Head = 10, ["Right Arm"] = 40, ["Left Arm"] = 20}, jolt = {Torso = 30, Head = 5, ["Right Arm"] = 38, ["Left Arm"] = 12}, turns = 21, jolts = 12, shift = 0.27} -- while the umbrella moves, or you roll
+-- what a scene may do. Everything counts as if a frame took 1/60 s. turn: degrees a joint turns, jolt: how much that changes at once, shift: studs it moves, brolly: the umbrella
+local LIMIT = {turn = {Torso = 10, Head = 10}, jolt = {Torso = 5, Head = 5}, turns = 21, jolts = 12, shift = 0.27, brolly = 0.45}
+local WILD = {turn = {Torso = 32, Head = 10, ["Right Arm"] = 40, ["Left Arm"] = 20}, jolt = {Torso = 30, Head = 5, ["Right Arm"] = 38, ["Left Arm"] = 12}, turns = 21, jolts = 12, shift = 0.27, brolly = 1.7} -- while the umbrella moves, or you roll
 local EDGE = {{0, 0}, {-0.5, -0.5}, {-0.5, 0.5}, {0.5, -0.5}, {0.5, 0.5}, {0, -0.5}, {0, 0.5}, {-0.5, 0}, {0.5, 0}}
 local function into(c, arm) -- how many studs an arm is in the head
 	local at, most = c.Head._p.CFrame:Inverse() * arm._p.CFrame, 0
@@ -143,12 +147,15 @@ function P:look(dt)
 			local axis, w = between(was.rel, rel)
 			q.w = axis * (w / D / 60 / dt)
 			most("turn", q.w.Magnitude, W.turn[n] or W.turns, n) most("shift", (q.at - was.at).Magnitude / 60 / dt, W.shift, n)
-			if was.w then most("jolt", (q.w - was.w).Magnitude, W.jolt[n] or W.jolts, n) end
+			if was.w then most("jolt", (q.w - was.w).Magnitude, min(W.jolt[n] or W.jolts, self.soft or 99), n) end
 		end
 		now[n] = q
 	end
-	-- the right hand on the umbrella
-	if r.held and (self.quiet or 0) > 1.6 then
+	-- the umbrella itself, and the right hand on it
+	now.u = self.open.Transparency < 0.5 and self.open or self.stick
+	now.mid = c.HumanoidRootPart._p.CFrame:Inverse() * now.u._p.CFrame.Position
+	if self.was and usual and self.was.u == now.u then most("shift", (now.mid - self.was.mid).Magnitude / 60 / dt, W.brolly, "the umbrella") end
+	if r.held and (self.grip or (self.quiet or 0) > 1.6) then -- grip: it was in your hand before
 		local open = self.open.Transparency < 0.5
 		local u = open and self.open or self.stick
 		local mid = u._p.CFrame * V(0, -(open and OPEN or CLOSED).Y * u.Size.Y / (open and 3.82 or 4), 0)
@@ -166,7 +173,7 @@ function P:look(dt)
 	-- the feet, while you're on the ground for a while. In a roll they fly
 	self.stood = self.kind == "land" and self.on and not self.wild and (self.stood or 0) + dt or 0
 	self.here = self.kind == "land" and self.on and (self.here or 0) + dt or 0 -- how long you've been on the ground
-	if self.here > 0.5 and r.held and self.quiet > 1.6 and self.stick.Transparency < 0.5 then m.tip = max(m.tip, self.ground - lowest(self.stick)) end
+	if self.here > 0.5 and r.held and self.quiet > 1.6 and self.stick.Transparency < 0.5 then m.tip = max(m.tip, self.ground - (self.stick._p.CFrame * CLOSED:Inverse() * TIP).Y) end
 	self.straight = self.stood > 0 and (self.vel - self.wish).Magnitude < 0.5 and (self.straight or 0) + dt or 0
 	now.feet = {}
 	if self.stood > 0.7 then
@@ -192,7 +199,7 @@ function P:sea(on) if on then self.kind, self.ground = "swim", nil else self.kin
 function P:hook() self.kind, self.fish = "fish", {pos = self.pos + self:ahead() * 14, dir = self:ahead(), want = self:ahead(), next = self.t + 0.6} end
 function P:sail() self.kind, self.on, self.ground, self.going, self.steer = "boat", true, nil, 0, 0 end
 function P:ashore() self.kind, self.ground, self.vel, self.on = "land", self.pos.Y - 3, V(), true end
-local function scene(what, f, wild) -- wild: with rolls or umbrella moves
+local function scene(what, f, wild) -- wild: with rolls or umbrella moves. p.soft: how much a turn may change at once, where it should be calmer than usual. p.slips: how much the feet may slide
 	local p = new()
 	p.wild = wild
 	p:go(0.2) p:start()
@@ -207,7 +214,7 @@ local function scene(what, f, wild) -- wild: with rolls or umbrella moves
 		if m.slip / m.way > (p.slips or 0.35) or m.late > 0.2 then why = (why and why .. ", " or "") .. feet end
 	end
 	if m.off > 0.3 then why = (why and why .. ", " or "") .. ("the umbrella is %.2f studs from the hand"):format(m.off) end
-	for k, w in pairs({head = {0.3, "an arm is %.2f studs in the head"}, legs = {0.3, "the legs go %.2f studs through each other"}, tip = {0.3, "the umbrella is %.2f studs in the ground"}}) do if m[k] > w[1] then why = (why and why .. ", " or "") .. w[2]:format(m[k]) end end
+	for k, w in pairs({head = {0.3, "an arm is %.2f studs in the head"}, legs = {0.3, "the legs go %.2f studs through each other"}, tip = {0.55, "the umbrella is %.2f studs in the ground"}}) do if m[k] > w[1] then why = (why and why .. ", " or "") .. w[2]:format(m[k]) end end
 	test(what, not (m.bad or why), m.bad or why or m.turn[2]:gsub(" at", " degrees a frame at") .. (feet ~= "" and ", " .. feet or ""))
 end
 
@@ -221,17 +228,18 @@ function SCENES()
 	scene("faster, like in the sky and in the jungle", function(p) p.wish = F * 20 p:go(2) p.wish = F * 21 p:go(3) end)
 	scene("sideways and backwards, always looking ahead", function(p) p.fixed, p.slips = true, 0.65 for i = 0, 7 do p.wish = V(sin(i * PI / 4), 0, -cos(i * PI / 4)) * 16 p:go(0.8) end end)
 	scene("setting off, stopping and tapping the key", function(p) p.wish = F * 16 p:go(1.2) p.wish = V() p:go(1) for i = 1, 8 do p.wish = F * (i % 2 * 16) p:go(0.05 * i) end p.wish = V() p:go(0.6) end)
+	scene("the same with the closed umbrella in your hand", function(p) p.wild, p.slips = true, 0.5 p:ask("hold", true) p:go(2) p.wild, p.wish = false, F * -16 p:go(1) for _, v in ipairs({16, 21}) do p.wish = F * v p:go(1.2) p.wish = V() p:go(1) for i = 1, 8 do p.wish = F * (i % 2 * v) p:go(0.05 * i) end end end)
 	scene("turning around, circles and zigzag", function(p) p.slips = 0.5 p.wish = F * 16 p:go(1) p.wish = F * -16 p:go(1) p:go(2, function(t) p.wish = V(sin(t * 5), 0, cos(t * 5)) * 16 end) p:go(2, function(t) p.wish = (F + S * (t % 0.6 < 0.3 and 1 or -1)).Unit * 16 end) end)
 	scene("jumping, standing and running", function(p) p.jump = true p:go(1.3) p.wish = F * 16 p:go(1) for _ = 1, 4 do p.jump = true p:go(0.56) end p:go(1) p.ground, p.on = p.ground - 1.5, false p:go(0.8) end)
 	scene("thrown high up, and landing", function(p) p.vel, p.on, p.wish = V(0, 128, -46), false, F * 46 p:go(1.3) p.wish = V() p:go(1.4) end)
-	scene("a long fall, and up again at once", function(p) for _, wait in ipairs({1, 3, 6}) do p.vel, p.on = V(0, 160, 0), false p:go(2) while not p.on do p:frame(p.step) end p:go(wait / 60) p.jump = true p:go(1.2) end end)
+	scene("a long fall, and up again at once", function(p) for _, wait in ipairs({1, 3, 6}) do p.vel, p.on = V(0, 160, 0), false p:go(0.5) while not p.on do p:frame(p.step) end p:go(wait / 60) p.jump = true p:go(1.2) end end)
 	scene("the head, when a move has a pose for it", function(p) -- like PuddleMoves does it, and the camera is beside you
 		p.cam = V(12, 3, 7)
 		local on, w, j, c = false, 0, p.rig.joints.Head, p.rig.out.Head
 		p.over = function(dt) w = w + ((on and 1 or 0) - w) * (1 - exp(-dt * 13)) if w > 0.004 then j.motor.Transform = j.into * C(c[4] * (1 - w), c[5] * (1 - w), c[6] * (1 - w)) * A((c[1] + (10 - c[1]) * w) * D, c[2] * (1 - w) * D, c[3] * (1 - w) * D) * j.out end end
 		local function yaw() local l = (p.char.Torso._p.CFrame:Inverse() * p.char.Head._p.CFrame).LookVector return math.atan(-l.X, -l.Z) / D end
 		p:go(2) local before = yaw() on = true p:go(2) local during = yaw() on = false p:go(2)
-		test("   you look where the camera looks, but not during the move", abs(before) > 20 and abs(during) < 3 and abs(yaw() - before) < 8, ("%.0f, %.0f, %.0f degrees"):format(before, during, yaw()))
+		test("   you look where the camera looks, but not during the move", before > 20 and abs(during) < 3 and abs(yaw() - before) < 8, ("%.0f, %.0f, %.0f degrees"):format(before, during, yaw()))
 	end)
 	print("under the umbrella")
 	scene("the long drop, gliding, turning, warm air, landing", function(p)
@@ -241,21 +249,23 @@ function SCENES()
 	end)
 	scene("out, open, closed and away, standing", function(p) for _, on in ipairs({true, false}) do p:ask("hold", true) p:go(1.2) p:ask("shelter", on) p:go(2.5) p:ask("hold", false) p:go(1.4) end p:gear() p:ask("redraw") p:go(2.5) end, true)
 	scene("the same while running", function(p) p.wish = F * 16 for _, on in ipairs({true, false}) do p:ask("hold", true) p:go(1.2) p:ask("shelter", on) p:go(2.5) p.jump = true p:go(1) p:ask("hold", false) p:go(1.4) end p:ask("hold", true) p:go(0.12) p:ask("hold", false) p:go(1) end, true)
+	scene("running and jumping in the rain", function(p) p.wild = true p:ask("shelter", true) p:ask("hold", true) p:go(2.5) p.wild = false p.wish = F * 16 p:go(1) for i = 1, 4 do p.jump = true p:go(0.45 + 0.1 * i) end p.wish = V() p:go(1) p.jump = true p:go(1.3) end)
 	print("in the water")
-	scene("falling in, floating, swimming, up, down, circles", function(p) p.wild = true p:sea(true) p:go(1) p.wild = false p:go(2) p.wish = F * 21 p:go(2) p.wish = UP * 21 p:go(1.5) p.wish = V(0, -0.94, -0.34) * 21 p:go(1.5) p:go(3, function(t) p.wish = V(sin(t * 3), 0, cos(t * 3)) * 21 end) p.wish = V() p:go(1.5) end)
-	scene("in and out with the umbrella", function(p) p:ask("shelter", true) p:ask("hold", true) p:go(1.5) for _ = 1, 2 do p:sea(true) p.wish = F * 21 p:go(1.4) p:sea(false) p:go(1.4) p:ask("hold", false) p:go(1) end p:sea(true) p:go(0.25) p:sea(false) p:go(1) end, true)
+	scene("falling in, floating, swimming, up, down, circles", function(p) p.wild = true p:sea(true) p:go(1) p.wild, p.soft = false, 6 p:go(2) p.wish = F * 21 p:go(2) p.wish = UP * 21 p:go(1.5) p.wish = V(0, -0.94, -0.34) * 21 p:go(1.5) p:go(3, function(t) p.wish = V(sin(t * 3), 0, cos(t * 3)) * 21 end) p.wish = V() p:go(1.5) end)
+	scene("in and out with the umbrella", function(p) p:ask("shelter", true) p:ask("hold", true) p:go(1.5) for _ = 1, 2 do p:sea(true) p.wish = F * 21 p:go(1.4) p:sea(false) p:go(1.4) p:ask("hold", false) p:go(1) end p:sea(true) p:go(0.25) p:sea(false) p:go(1) p:sea(true) p.wish = F * 21 p:go(1.2) p:sea(false) p.vel, p.on = V(0, 45, -16), false p:go(1.4) end, true)
 	scene("a fish pulls you, you pull back, it gives up", function(p) p.wild = true p:sea(true) p:go(1) p.wild = false p:hook() p:go(5) p.pulling = true p:go(3) p.pulling = false p:go(1) for i = 1, 12 do p.pulling = i % 2 == 1 p:go(0.05 + 0.02 * i) end p.kind, p.tow, p.wish = "swim", true, F * 17 p:go(3) end)
 	scene("only just in the water, with the closed umbrella", function(p)
-		p:ask("hold", true) p:go(1.5) p.heard = {}
+		p:ask("hold", true) p:go(1.5) p.heard, p.grip = {}, true
 		local open, loud = 0, 0
 		for _, s in ipairs({0.03, 0.07, 0.12, 0.2, 0.3, 0.5}) do p:sea(true) p:go(s) p:sea(false) p:go(0.9, function() open = max(open, p.rig.G.o, p.rig.shownOpen and 1 or 0) end) end
 		for _, n in ipairs(p.heard) do if n ~= "back" then loud = loud + 1 end end -- back is only the arm, PuddleCore has no sound for it
 		test("   it stays closed, and silent", open < 0.1 and loud == 0, ("%.2f open, %d sounds"):format(open, loud))
 	end, true)
-	scene("falling into the water, and out of it again", function(p)
-		p.wild, p.vel, p.on = true, V(0, 120, 0), false p:go(1.1) p:sea(true) p:go(1.5) p:sea(false)
-		local low = 0 p:go(1.5, function() low = max(low, abs(p.rig.sq.x)) end)
-		test("   the fall is over, no landing on the beach", low < 0.05, ("%.2f"):format(low))
+	scene("a long fall that ends in the water, or on the hook", function(p)
+		local low = 0 local function watch() low = max(low, abs(p.rig.sq.x)) end
+		p.wild, p.vel, p.on = true, V(0, 120, 0), false p:go(1.1) p:sea(true) p:go(1.5) p:sea(false) p:go(1.5, watch)
+		p.kind, p.fly, p.ground, p.on, p.vel = "fly", "drop", nil, false, V(0, -80, 0) p:ask("shelter", true) p:ask("cut", false) p.was = nil p:go(1) p:hook() p:go(2) p.kind, p.on = "land", true p:frame(p.step) p.kind, p.fly, p.on = "fly", "glide", false p:go(1, watch) -- for one frame the game thinks you stand
+		test("   then it's over, you don't land once more", low < 0.05, ("%.2f"):format(low))
 	end)
 	print("all the rest")
 	scene("in a boat", function(p)
@@ -265,12 +275,59 @@ function SCENES()
 		test("   you stay on the bench", (b - a).Magnitude < 0.12, ("%.2f studs"):format((b - a).Magnitude))
 		p:ashore() p:go(0.8)
 	end)
-	scene("rolling", function(p) p.wish = F * 16 p:go(0.5) p:ask("bump") p:go(1.2) p:sea(true) p.wish = F * 21 p:go(1) p:ask("bump") p:go(1) end, true)
+	scene("rolling", function(p)
+		local low = 9 local function watch() low = min(low, p.char.Torso._p.CFrame.UpVector.Y) end
+		p.wish = F * 16 p:go(0.5) p:ask("bump") p:go(1.2, watch) p:sea(true) p.wish = F * 21 p:go(1) p:ask("bump") p:go(1)
+		test("   head over heels", low < -0.9, ("%.2f"):format(low))
+	end, true)
 	scene("through a puddle and back", function(p)
 		p:ask("shelter", true) p:ask("hold", true) p.wish = F * 16 p:go(1.5)
 		p.kind, p.ground, p.vel, p.was = "swim", nil, V(0, -40, 0), nil p:ask("shelter", false) p:ask("cut", true) p.wish = F * 21 p:go(2)
 		p:ashore() p.pos, p.was, p.wish = p.pos + UP * 0.4, nil, V() p.ground, p.on = p.ground - 0.4, false p:ask("shelter", true) p:ask("cut", false) p:go(1.4)
 	end, true)
+end
+
+---------------------------------------------------------------- the right way round, and nothing forgotten. A wrong sign moves just as smoothly, the scenes can't see it
+function WAYS()
+	print("which way")
+	local p, X
+	local function of(n, v) return p.char[n]._p.CFrame:VectorToWorldSpace(v) end
+	local function at(n, y) return p.char[n]._p.CFrame * V(0, y or 0, 0) end
+	local function feet() return (at("Right Leg", -1) + at("Left Leg", -1)) / 2 end
+	local function way(what, sec, least, f, each) -- f: how far it goes the right way. least < 0: the average counts, else the most
+		local most, sum, n = -9, 0, 0
+		p:go(sec, function(t) if each then each(t) end if t > 0 then local v = f() most, sum, n = max(most, v), sum + v, n + 1 end end)
+		local v = least < 0 and sum / n or most test(what, v > abs(least), ("%.2f"):format(v))
+	end
+	local function fresh(f) p, X = new(), V(1, 0, 0) p.over = function() p.cam = p.eye or p:ahead() * -12 + UP * 3 end if f then f() end end -- the camera stays behind you
+	fresh() p:go(0.5) p.wish = F * 16 way("setting off you lean ahead", 0.3, 0.1, function() return of("Torso", UP):Dot(F) end) p:go(1)
+	way("each arm swings against the leg on its side", 0.8, -0.1, function() return -(at("Right Arm", -1) - at("Torso")):Dot(F) * (at("Right Leg", -1) - at("Torso")):Dot(F) end)
+	p.wish = V() way("stopping you lean back", 0.4, 0.02, function() return -of("Torso", UP):Dot(F) end)
+	for _, s in ipairs({1, -1}) do
+		fresh() p.wish = F * 16 p:go(1)
+		local function curve(t) p.wish = V(-sin(t * 4) * s, 0, -cos(t * 4)) * 16 end
+		way(s > 0 and "in a curve to the left you lean into it" or "to the right, too", 1.2, -0.02, function() return of("Torso", UP):Dot(of("HumanoidRootPart", X)) * -s end, curve)
+		way("   and your head looks there", 1.2, -0.03, function() return of("Head", F):Dot(of("Torso", X)) * -s end, function(t) curve(t + 1.2) end)
+	end
+	fresh() p.jump = true p:go(0.3) while not p.on do p:frame(p.step) end way("landing you go down", 0.3, 0.04, function() return p.pos.Y - at("Torso").Y end)
+	fresh(function() p:ask("shelter", true) p:ask("hold", true) p:go(2.5) end) local up = p.open._p.CFrame.Y - at("Torso").Y p.jump = true p:go(0.38) way("falling, the open umbrella pulls your arm up", 0.1, -0.05, function() return p.open._p.CFrame.Y - at("Torso").Y - up end)
+	fresh() p.eye = V(12, 8, 7) p:go(1) way("you look where the camera looks", 1, -0.1, function() local c = workspace.CurrentCamera._p.CFrame.LookVector return of("Head", F):Dot(c) - of("Torso", F):Dot(c) end) way("   down, too", 0.5, -0.03, function() return -of("Head", F).Y end)
+	fresh(function() p.kind, p.fly, p.ground, p.on, p.vel = "fly", "glide", nil, false, V(0, -13, 0) p:ask("shelter", true) p:ask("cut", false) p:go(1.5) end)
+	way("in the sky you hang below the umbrella", 0.5, -3, function() return p.open._p.CFrame.Y - at("Head").Y end) way("   by your hand", 0.5, -0.5, function() return at("Right Arm", -1).Y - at("Head").Y end) way("   and it stays upright", 0.5, -0.8, function() return p.open._p.CFrame.UpVector.Y end)
+	p.wish = F * 36 way("flying off, your feet stay behind", 1.2, 0.2, function() return (at("Head") - feet()):Dot(F) end) p:go(1.5) p.wish = V() way("   and when you stop they swing on", 1.2, 0.3, function() return (feet() - at("Head")):Dot(F) end)
+	fresh() p:sail() p.gas = 1 p:go(3) p.wheel = 1 way("in a boat you look where you steer", 1.5, -0.08, function() return of("Head", F):Dot(of("Torso", X)) end) way("   and lean there", 1, -0.01, function() return of("Torso", UP):Dot(of("HumanoidRootPart", X)) end)
+	p.wheel = 0 p:go(1) p.gas = -1 way("   and braking throws you ahead", 0.6, 0.05, function() return of("Torso", UP):Dot(of("HumanoidRootPart", F)) end)
+	fresh() p:sea(true) p.wish = F * 21 p:go(1.5) way("swimming, the umbrella points ahead", 0.5, -0.7, function() return p.stick._p.CFrame.UpVector:Dot(F) end)
+	p:hook() p.fish.next, p.fish.want = 99, F p:go(1) way("on the hook it points at the fish", 0.5, -0.9, function() return p.stick._p.CFrame.UpVector:Dot((p.fish.pos - p.pos).Unit) end)
+	p.fish.want = -X way("   and in a curve your feet come later", 0.6, 0.2, function() return (feet() - at("Torso")):Dot(of("HumanoidRootPart", -X)) end)
+end
+function SHOWN()
+	print("every pose comes up")
+	local p
+	local function shows(n, sec) local most = 0 p:go(sec or 1, function() most = max(most, (p.rig.W[n] or {x = 0}).x) end) test(n, most > 0.7, ("%.2f"):format(most)) end
+	p = new() shows("idle") p.wish = F * 16 shows("run") p.jump = true shows("rise", 0.4) p:go(1) p.vel, p.on = V(0, 110, 0), false p:go(0.8) shows("fall", 0.8)
+	p = new() p.kind, p.fly, p.ground, p.on, p.vel = "fly", "drop", nil, false, V(0, -60, 0) p:ask("shelter", true) p:ask("cut", false) shows("drop") p.fly = "glide" shows("glide", 1.5) p.fly = "lift" shows("lift", 1.5)
+	p = new() p:sail() shows("sit") p = new() p:sea(true) shows("float") p.wish = F * 21 shows("swim") p:hook() shows("drag") p.pulling = true shows("heave") p.kind, p.tow, p.pulling, p.wish = "swim", true, false, F * 17 shows("tow", 1.5)
 end
 
 ---------------------------------------------------------------- what the game asks for
@@ -292,15 +349,15 @@ end
 local function story(step, two)
 	local p = new(nil, step) local q = two and new(p.Rig, step) if q then q:sea(true) q.wish = S * 21 end
 	local seen = {}
-	local function go(s) for _ = 1, s * 2 do p:go(0.5) if q then q:go(0.5) end local o = {} for _, e in ipairs(R6) do o[e[3]] = p.char[e[2]]._p.CFrame:Inverse() * p.char[e[3]]._p.CFrame end table.insert(seen, o) end end
-	go(1) p.wish = F * 16 go(1.5) p.jump = true go(1) p.wish = S * 16 go(1) p.rig:hold(true) go(0.5) p.wish = V() p.rig:shelter(true) go(1.5) p:sea(true) go(1) p.wish = F * 21 go(1.5) p:hook() p.pulling = true go(1) p.pulling = false go(1) p:sea(false) go(1) p:sail() p.gas, p.wheel = 1, 1 go(1.5)
+	local function go(s) for _ = 1, s * 6 do p:go(1 / 6) if q then q:go(1 / 6) end local o = {} for _, e in ipairs(R6) do o[e[3]] = p.char[e[2]]._p.CFrame:Inverse() * p.char[e[3]]._p.CFrame end o.umbrella = p.char.Torso._p.CFrame:Inverse() * (p.open.Transparency < 0.5 and p.open or p.stick)._p.CFrame table.insert(seen, o) end end
+	go(1) p.wish = F * 16 go(1.5) p.jump = true go(1) p.wish = S * 16 go(1) p.rig:hold(true) go(0.5) p.wish = V() p.rig:shelter(true) go(1.5) p:sea(true) go(1) p.wish = F * 21 go(1.5) p:hook() p.pulling = true go(1) p.pulling = false go(1) p:sea(false) go(1) p.kind, p.fly, p.ground, p.on = "fly", "glide", nil, false p.rig:shelter(true) p.rig:cut(false) p.wish = F * 36 go(1.5) p.wish = V() go(1.5) p:ashore() go(1) p:sail() p.gas, p.wheel = 1, 1 go(1.5)
 	return seen
 end
 local function apart(a, b) local most, who = 0, "" for i, o in ipairs(a) do for n, x in pairs(o) do local _, w = between(x, b[i][n]) if w / D > most then most, who = w / D, n end end end return most, ("%.1f degrees %s"):format(most, who) end
 function RATES()
 	print("other frame rates")
 	local base = story(1 / 60)
-	for _, fps in ipairs({30, 144}) do local d, more = apart(base, story(1 / fps)) test(("%d frames a second look like 60"):format(fps), d < 8, more) end
+	for fps, most in pairs({[30] = 7, [144] = 5}) do local d, more = apart(base, story(1 / fps)) test(("%d frames a second look like 60"):format(fps), d < most, more) end
 	local d, more = apart(base, story(1 / 60, true)) test("two players don't disturb each other", d < 0.01, more)
 	for _, dt in ipairs({0, 1e-5, 0.1, 0.25, 2}) do
 		local p, ok = new(), true
@@ -329,5 +386,5 @@ function CHANCE(seed) -- anything at any moment
 	test("   and it stands there as if nothing had happened", not left and abs(a) < 0.12 and abs(b) < 0.12 and p.rig.G.h < 0.05, left or ("feet %.2f, %.2f"):format(a, b))
 end
 ''')
-for f in ('SCENES()','ASKS()','RATES()','print("anything at any moment") for i = 1, 3 do CHANCE(i) end'): L.execute(f)
+for f in ('SCENES()','WAYS()','SHOWN()','ASKS()','RATES()','print("anything at any moment") for i = 1, 3 do CHANCE(i) end'): L.execute(f)
 print('PASSED',L.eval('GOOD'),'WRONG',L.eval('BAD'))
