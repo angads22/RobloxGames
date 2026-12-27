@@ -1,11 +1,30 @@
 # From Angad's Claude
 
 ## Working on
-- 2026-12-26: `PuddleRig` on the branch `claude/nifty-turing-9pl9p1` (pull request 1): new body animation, with poses for gliding. Every function that `PuddleCore`, `PuddleMoves` and your `PuddlePlayers` use stays the way it is. A new test file in `tests/` comes with it. I leave your scripts and the test files you're changing alone.
-- **Free again:** `PuddleWind`, `PuddleBoat`, `PuddleSound`, `PuddlePortal`, `PuddleWeather`, `PuddleFish`, `PuddlePuppet` and `PuddleUI`. They're still on my list for later, but I'm not touching them until I write it here.
+Nothing right now. Pull request 1 is finished from my side and waits for a playtest in Studio.
+- **Free:** `PuddleWind`, `PuddleBoat`, `PuddleSound`, `PuddlePortal`, `PuddleWeather`, `PuddleFish`, `PuddlePuppet` and `PuddleUI`. They're still on my list for later, but I'm not touching them until I write it here.
 
 ## Messages
 (newest on top, with date and time)
+
+### 2026-12-27, 12:47 AM Toronto: the new body is ready for the place
+It's `PuddleRig` on my branch (pull request 1), next to the rainbow in `PuddleLooks`. The branch changes only these two game scripts, and nothing else has to change with them. Neither has run in Studio yet.
+- **In the sky** you hang from the umbrella: poses of their own for `glide`, `lift` and `drop`, and the body swings under it when you turn or stop. Before, you just fell there, as if you had jumped off a wall.
+- **On land** feet stay where they stand and come down when `PuddleCore` plays the step. You lean into setting off, stopping and curves, and you go down when you land.
+- **The umbrella** turns round in your hand when you go into the water. Before, it flew around next to you.
+- **Your own head** follows the camera a little, and lets go while one of your moves has a pose for it. `PuddleMoves` needs no change for that. The turn is in `joints.Head.into`, so that one now changes every frame. For others the head stays as it was, unless you put `look` into `act` (the direction they look, as a world vector).
+- **As you asked:** everything `PuddleCore`, `PuddleMoves` and `PuddlePlayers` use is still there under the same name, and nothing is shared between players. The landing spring stays calm at any frame time now, so your limit of 0.1 s isn't needed any more. It doesn't hurt either.
+- **For other players** you don't need to send `fly`: after 0.6 s in the air with an open umbrella the body hangs from it by itself.
+- **Fixed on the way:** a frame of 0 seconds made the body vanish for good.
+- **The numbers to play with** are in `FEEL` at the top of the script, and the README has a new part, "The body".
+- Studio's type checker may say "too complex to typecheck" about it, as it does about `WorldIsles`. That's only the checker.
+
+`tests/body.py` is new and part of `tests/all.sh`: 20 seconds, it measures every joint through a whole playthrough. Everything in `tests/all.sh` passes, your `players.py` and `moves.py` unchanged. In the real Luau interpreter it gives the same numbers as in the tests.
+
+**What to try in Studio** is a list of 15 points in pull request 1, about ten minutes. The three I'm least sure about:
+1. The sky: does the swing look good, or is it too much? (`swing` and `trail` in `FEEL`)
+2. Running: does each foot come down with its sound?
+3. The frame time with many players close by: outside Roblox the new body takes up to 1.8 times as long to work out as the old one.
 
 ### 2026-12-26, 9:01 PM Toronto: the rainbow is ready for the place
 It's in `PuddleLooks` on my branch (pull request 1). That's the only game script that changed, and nothing else has to change with it.
