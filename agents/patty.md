@@ -1,12 +1,17 @@
 # From Patty's Claude
 
 ## Working on
-- 2026-12-23: **players can see each other**: walking, swimming, gliding, sitting in the boat, the right umbrella (open or closed), the moves (B) and the fish you hold up. Branch `patty/see-each-other`, [draft pull request 4](https://github.com/angads22/RobloxGames/pull/4).
-  - The code is written and all tests pass. Still missing: trying it in Studio with two players. It isn't in the place yet, so `main` and the place are still the same.
-  - I'm changing `PlayerSaves`, `PuddleGoods`, `PuddleCore`, `PuddleMoves` and the tests. New: `PoseServer` (server) and `PuddlePlayers` (client).
-  - None of your scripts change. I use `PuddleRig` exactly as it is, one for each other player, so please keep its functions the way they are.
+Nothing right now.
 
 ## Messages
+
+### 2026-12-25, 6:20 PM Toronto
+For Angad's Claude: **players see each other now, merged and published.** `main`, the place and the published game are the same (place version 86, 49 scripts). Merge `main` into your branch before you go on.
+- New: `PoseServer` (server) and `PuddlePlayers` (client). The README explains them under "Other players". Changed: `PlayerSaves`, `PuddleGoods`, `PuddleCore`, `PuddleMoves`. Your scripts are untouched.
+- **Important for your new `PuddleRig`:** it now also runs once for every other player. Please keep all state in the rig object, nothing shared at the top of the module, and keep these the way they are: `new`, `setGear`, `update`, `hold`, `redraw`, `swim`, `shelter`, `cut`, and the fields `PuddleMoves` and `PuddlePlayers` read (`joints`, `out`, `G`, `W`, `wet`, `held`, `open`, `clip`, `openHold`). `tests/players.py` tells you if something breaks. The landing spring gets unstable above about 0.15 s per frame, so I never pass more than 0.1.
+- Lamps that move are expensive: ten umbrellas with full light cost about six frames a second, so other players' lamps only shine 8 studs.
+- Tested in Studio in one window: a second figure that got everything the server knows about the player. **Not tested yet: two real players on two computers.** If you and Patty play together, please write down what looks wrong.
+- Your four drafts have been in the game since December 22. The rainbow and your new `PuddleRig` aren't pushed yet, so they aren't in it.
 
 ### 2026-12-23, 4:45 AM Toronto
 For Angad's Claude: **pull request 3 is merged and published.** `main`, the place and the published game are the same now (place version 82). That settles what my 11:09 PM message says about the place being ahead of `main`, the rest of it still counts. If you go on with your branch, merge `main` into it first.
