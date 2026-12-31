@@ -7,6 +7,7 @@ for f in ('roblox','uimock','store'): L.execute(run.here(f+'.lua'))
 L.globals().SRC=L.table_from({n:convert(run.read(n)) for n in ('PlayerSaves','PuddleGoods','PoseServer')})
 L.execute(r'''
 GOODS = assert(load(SRC.PuddleGoods, "=PuddleGoods"))()
+do local w, i = Instance.new("Folder"), Instance.new("Folder") w.Name, w.Parent, i.Parent = "World", workspace, w i:SetAttribute("Center", Vector3.new(0, 0, 0)) i:SetAttribute("Radius", 999) end -- an island, to sell fish on
 do local set = Instance.new("Folder").SetAttribute METHODS({SetAttribute = function(s, k, v) WRITES, SPOKEN = (WRITES or 0) + 1, (SPOKEN or "") .. k .. " " set(s, k, v) end}) end -- counts them
 local function thing(class, name, parent) local i = Instance.new(class) i.Name, i.Parent = name, parent return i end
 function SERVER(early) -- one Roblox server
@@ -25,6 +26,7 @@ function SERVER(early) -- one Roblox server
 	run("PoseServer")
 	function s.body(p) -- a new one, like SpawnR6 makes them
 		local c = thing("Model", p.Name, workspace)
+		thing("Part", "HumanoidRootPart", c).Position = Vector3.new(0, 5, 0)
 		if p.Character then p.Character:Destroy() end
 		p.Character = c
 		p.CharacterAdded:Fire(c)
@@ -80,7 +82,7 @@ s.ask(p, "catch", "Stormray", 1e6) check("too heavy to be true", c:GetAttribute(
 s.ask(p, "catch", "Old Trenchlight", 160) check("a real one", c:GetAttribute("Fish"), "Old Trenchlight") local at = c:GetAttribute("FishAt") check("caught just now", workspace:GetServerTimeNow() - at < 0.1, true)
 s.ask(p, "catch", "Puddle Perch", 1) check("nobody is that quick", c:GetAttribute("Fish") .. (c:GetAttribute("FishAt") - at), "Old Trenchlight0.0")
 STEP(3) s.ask(p, "catch", "Puddle Perch", 1) check("the next one", c:GetAttribute("Fish"), "Puddle Perch") check("   is a new one", c:GetAttribute("FishAt") > at, true)
-s.ask(p, "umbrella", "Reef") check("bought", c:GetAttribute("Umbrella"), "Reef") s.ask(p, "umbrella", "Old") check("the old one again", c:GetAttribute("Umbrella"), "Old")''')
+s.ask(p, "sell") s.ask(p, "umbrella", "Reef") check("bought", c:GetAttribute("Umbrella"), "Reef") s.ask(p, "umbrella", "Old") check("the old one again", c:GetAttribute("Umbrella"), "Old")''')
 t('too often','''
 local s = SERVER() local p = s.join(1) STEP(0.5) local c, changes, last = p.Character, 0, nil
 local function count() local m = c:GetAttribute("MoveAt") if m ~= last then changes, last = changes + 1, m end end count() changes = 0
@@ -95,11 +97,11 @@ local s = SERVER() local p = s.join(1) STEP(0.5) local function at() return p.Ch
 s.say(p, "land", false, false, false, "Wave", 1) local first = at() STEP(1) s.say(p, "land", false, true, false, "Wave", 1) check("still the same", at(), first)
 STEP(1) s.say(p, "land", false, true, false, "Wave", 2) local again = at() check("again", again > first, true) STEP(1) s.say(p, "land", false, true, false, "", 2) check("over", at() > again, true)''')
 t('a new body','''
-local s = SERVER() local p = s.join(1) STEP(0.5) s.ask(p, "catch", "Old Trenchlight", 160) s.ask(p, "umbrella", "Frog") s.say(p, "land", false, true, true, "Dance", 3)
+local s = SERVER() local p = s.join(1) STEP(0.5) s.ask(p, "catch", "Old Trenchlight", 160) s.ask(p, "sell") s.ask(p, "umbrella", "Frog") s.say(p, "land", false, true, true, "Dance", 3)
 local was, old, at = look(p), p.Character, p.Character:GetAttribute("MoveAt") STEP(2) local c = s.body(p) check("a different one", c ~= old and old:HasTag("PuddleBody") == false, true) check("the same person", look(p), was) check("dancing since then", c:GetAttribute("MoveAt"), at) check("the others find it", c:HasTag("PuddleBody"), true)
 p.Character = nil s.say(p, "swim", true, true, false, "", 3) check("between two bodies", #ERRORS, 0) s.body(p) check("nothing gets lost", look(p), "Frog swim true true false  Old Trenchlight")''')
 t('slow saves, coming back','''
-local s = SERVER() local p = s.join(7) STEP(0.5) s.ask(p, "catch", "Old Trenchlight", 160) s.ask(p, "umbrella", "Melon") s.leave(p) STEP(1)
+local s = SERVER() local p = s.join(7) STEP(0.5) s.ask(p, "catch", "Old Trenchlight", 160) s.ask(p, "sell") s.ask(p, "umbrella", "Melon") s.leave(p) STEP(1)
 STORE.wait = 3 local s2 = SERVER() local q = s2.join(7) STEP(1) check("still opening", look(q), FRESH) s2.say(q, "land", false, true, true, "", 0) STEP(4) check("there it is", look(q), "Melon land false true true  nil")
 STORE.wait = 0.2 s2.leave(q) STEP(1) local early = PERSON(7) early.Parent = workspace local s3 = SERVER(early) s3.body(early) STEP(0.5) check("here before the script", look(early), "Melon land false false false  nil")''')
 t('leaving','''

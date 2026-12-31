@@ -4,7 +4,7 @@ w=sys.argv[1]
 x('BOTON = false for k = 1, 60 do if UI.gui:FindFirstChild("Skip") and UI.gui.Skip.Visible then break end STEP(0.5) end UI.gui.Skip.Activated:Fire() STEP(4)')
 V='Vector3.new'
 if w=='shop':
-    x('''EARN = function() require(PLAYER.PlayerScripts.PuddleSave).tell("catch", "Old Trenchlight", 160) STEP(6.5) end EARN() EARN()
+    x('''EARN = function() require(PLAYER.PlayerScripts.PuddleSave).tell("catch", "Old Trenchlight", 160) require(PLAYER.PlayerScripts.PuddleSave).tell("sell") STEP(6.5) end EARN() EARN()
     local PPS = game:GetService("ProximityPromptService")
     local shop = workspace.World.Town:FindFirstChild("ShopPrompt", true)
     print("town shop prompt:", shop and shop.ActionText, shop and shop.ObjectText)

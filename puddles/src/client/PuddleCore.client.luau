@@ -32,7 +32,7 @@ local Sound, World, Fish = get("PuddleSound"), get("PuddleWorld"), get("PuddleFi
 local Boat, Puppet, Guide = get("PuddleBoat"), get("PuddlePuppet"), get("PuddleGuide")
 local Other = get("PuddleOther")
 local Jobs = get("PuddleJobs")
-local New = {Names = get("PuddleNames"), Chart = get("PuddleChart"), Gear = get("PuddleGear"), Moves = get("PuddleMoves"), Players = get("PuddlePlayers"), Sea = get("PuddleSea"), Book = get("PuddleBook")} -- in one table: a script can only have 200 names of its own, and this one is nearly there
+local New = {Market = get("PuddleMarket"), Names = get("PuddleNames"), Chart = get("PuddleChart"), Gear = get("PuddleGear"), Moves = get("PuddleMoves"), Players = get("PuddlePlayers"), Sea = get("PuddleSea"), Book = get("PuddleBook")} -- in one table: a script can only have 200 names of its own, and this one is nearly there
 local Town = script.Parent:FindFirstChild("PuddleTown") and get("PuddleTown")
 
 local CFG = {
@@ -72,13 +72,16 @@ local curtain = true -- the loading screen is still up
 local BAD, GOOD = rgb(255, 160, 160), rgb(170, 245, 195)
 
 local function gear() return UMBRELLAS[equipped] end
-local function lungs() return CFG.BREATH * gear().air end
+local function lungs() return CFG.BREATH * gear().air + New.Market.stat("Lungs") end
+function New.swim(tow) return (tow and CFG.TOW or CFG.SWIM) * New.Market.stat("Fins") end
 local function showBag()
 	for i = 2, 8 do
 		local c = bag[i - 1]
 		UI.slot(i, c and c.name or "", c and ("%.1f kg"):format(c.kg) or "")
 	end
 	UI.coins(coins)
+	New.Market.bag(bag)
+	New.Market.learn(New.Market.up, coins)
 end
 UI.fish = function(name) -- the little pictures of what you caught
 	local m = Fish.body(Fish.KINDS[name], 3)
@@ -295,6 +298,33 @@ for _, w in Other.ways do
 	end
 end
 local visit -- into another world, see below
+function New.sell() -- everything at once
+	if #bag == 0 then
+		UI.shout("Your bag is empty. Today " .. New.Market.wanted() .. " pays double")
+		Sound.play("click")
+		return
+	end
+	local n, sum = #bag, New.Market.total(bag)
+	coins += sum
+	table.clear(bag)
+	New.sold = true
+	Save.tell("sell")
+	showBag()
+	UI.shout(("Sold %d fish! +%d coins"):format(n, sum), rgb(255, 222, 120))
+	Sound.tune({0, 4, 7, 12}, 0.07)
+	Sound.play("sparkle")
+end
+New.Market.onBuy = function(u, cost)
+	if not cost then Sound.play("click") return end
+	if coins < cost then UI.shout("Not enough coins", BAD) Sound.play("bonk", {volume = 0.35, pitch = 1.3}) return end
+	coins -= cost
+	New.Market.up[u.key] = (New.Market.up[u.key] or 0) + 1
+	Save.tell("upgrade", u.key)
+	showBag()
+	if hum and not Boat.riding and not hooked and state == "street" then hum.WalkSpeed = New.legs() end -- new boots work at once
+	Sound.tune({0, 5, 9, 12}, 0.07)
+	Sound.play("sparkle")
+end
 local rangIt, openedAt = false, nil
 Prompts.PromptTriggered:Connect(function(p)
 	openedAt = hrp and hrp.Position
@@ -305,6 +335,7 @@ Prompts.PromptTriggered:Connect(function(p)
 		for _, i in docks do if i.prompt == p then dockAt = i end end
 		UI.refreshBoats(Boat.LIST, Boat.have, coins)
 		UI.openBoats(UI.anyOpen() ~= "Boats")
+	elseif p.Name == "SellPrompt" then New.sell()
 	elseif p.Name == "JobPrompt" then Jobs.ask()
 	elseif p.Name == "WayPrompt" then
 		for _, w in Other.ways do if w.prompt == p and state == "street" and not Guide.active and not Boat.riding then Other.splash(w) visit(Other.places[w.to]) break end end
@@ -384,8 +415,9 @@ local function legs() -- how you walk and jump here
 	local up = place and place.air
 	workspace.Gravity = up and GRAVITY * 0.6 or GRAVITY
 	hum.JumpHeight = up and CFG.JUMP or 7.2
-	return up and CFG.FLOAT or place and place.wild and CFG.HIKE or CFG.WALK
+	return up and CFG.FLOAT or (place and place.wild and CFG.HIKE or CFG.WALK) * New.Market.stat("Boots")
 end
+New.legs = legs
 local function jolt(turn) -- when you come out on the other side. turn: which way to look
 	local cam = workspace.CurrentCamera
 	if turn then cam.CFrame = CFrame.lookAlong(cam.CFrame.Position, turn.Unit - V(0, 0.16, 0)) end
@@ -405,7 +437,7 @@ local function go(newState, pos, pud, to, turn) -- to: the other world, if that'
 	local isBelow = newState == "below"
 	local dives = isBelow or to and to.deep
 	local walk = legs()
-	hum.WalkSpeed, act.fly = dives and CFG.SWIM or walk, nil
+	hum.WalkSpeed, act.fly = dives and New.swim() or walk, nil
 	turn = turn and turn.Magnitude > 0.5 and turn or nil
 	hrp.CFrame = turn and CFrame.lookAlong(pos, turn) or CFrame.new(pos) * hrp.CFrame.Rotation
 	hrp.AssemblyLinearVelocity = to and not dives and V(0, -30, 0) or Vector3.zero
@@ -451,13 +483,13 @@ local function putInTank(kind)
 	if #shown > 8 then table.remove(shown, 1).m:Destroy() end
 end
 local function landed(c) -- you caught it
-	local k, roll = c.kind, rng:NextNumber()
+	local k, roll = c.kind, rng:NextNumber() ^ (1 / (1 + New.Market.stat("Bait")))
 	local kg = k.kg[1] + (k.kg[2] - k.kg[1]) * roll
-	coins += Goods.worth(k, kg)
+	local out, half = Goods.stow(bag, {name = k.name, kg = kg, worth = Goods.worth(k, kg)}, New.Market.stat("Bag")) -- it's worth something once you sell it
+	coins += half
 	Save.tell("catch", k.name, kg)
 	caught += 1
-	table.insert(bag, 1, {name = k.name, kg = kg, color = k.color})
-	if #bag > Goods.BAG then table.remove(bag) end
+	if out then task.delay(2.7, UI.shout, ("Bag full! The %s went for half: %d"):format(out.name, half), BAD) end
 	putInTank(k)
 	Fish.remove(c, 6)
 	showBag()
@@ -605,6 +637,8 @@ end
 local met = false
 Save.listen(function(s) -- its numbers always win over what this screen made of it
 	coins, rangIt = s.coins, s.done.bell == true
+	bag, New.sold, New.paid = table.clone(s.bag), s.done.sold == true, s.done.purse == true or s.done.tutorial == true
+	New.Market.up = s.up
 	New.Book.learn(s)
 	for i, u in UMBRELLAS do
 		have[i] = s.umbrellas[u.key]
@@ -619,9 +653,9 @@ Save.listen(function(s) -- its numbers always win over what this screen made of 
 		for key in s.done do if key:sub(1, 6) == "world_" then seenWorlds[key:sub(7)] = true end end
 		New.Sea.met = s.done.whale == true
 		dot.seen = seenWorlds.Jungle
-		for n = #s.bag, 1, -1 do
-			local k = Fish.KINDS[s.bag[n].name]
-			if k then table.insert(bag, 1, {name = k.name, kg = s.bag[n].kg, color = k.color}) putInTank(k) end
+		local n = 0
+		for name in s.book do -- some of the kinds you know swim in the tank
+			if Fish.KINDS[name] and n < 8 then n += 1 putInTank(Fish.KINDS[name]) end
 		end
 		UI.coins(coins, true)
 	end
@@ -717,7 +751,7 @@ take:WaitForChild("Touch").UIButton = UI.Slot1
 take.Pressed:Connect(toggleUmbrella)
 local chart = input:WaitForChild("Map")
 chart:WaitForChild("Touch").UIButton = UI.MapButton
-chart.Pressed:Connect(function() if not Guide.active then UI.openMap() end end)
+chart.Pressed:Connect(function() if not Guide.active or Guide.free then UI.openMap() end end)
 
 local function steerDir()
 	local cam, md = workspace.CurrentCamera.CFrame, hum.MoveDirection
@@ -736,8 +770,13 @@ local api = {
 	hooked = function() return hooked end, tired = function() return tired end, grip = function() return grip end, pulling = function() return pulling end,
 	calm = function(on) calm = on if on then rain = math.max(rain, CFG.STORM) else rain = CFG.STORM finishedAt = finishedAt or os.clock() end end,
 	noDive = function(on) noDive = on end,
-	noShops = function(on) for _, i in World.isles do if i.prompt then i.prompt.Enabled = not on end end end,
-	coins = function(n) coins += n Save.tell("tutorial") showBag() end,
+	noShops = function(on) New.Market.shut(on) for _, i in World.isles do if i.prompt then i.prompt.Enabled = not on end end end,
+	purse = function() if not New.paid then New.paid = true coins += Goods.GIFT Save.tell("purse") showBag() return true end end, -- true: you didn't have it yet
+	finish = function() Save.tell("tutorial") end,
+	stall = function() return New.Market.at(HOME) end, openStall = function() New.Market.shut(false) end, pulse = function(on) New.Market.pulse(on) end,
+	fish = function() return #bag end, coins = function() return coins end, upgrading = function() return New.Market.shown() end,
+	fancy = function() for i = 2, #UMBRELLAS do if have[i] then return true end end return false end, -- an umbrella besides the old one
+	better = function() for _, n in New.Market.up do if n > 0 then return true end end return false end,
 	gift = function() if not Boat.have.Driftwood then Boat.have.Driftwood = true Save.tell("gift") end boatDue = not Boat.alive() end, -- back after leaving halfway: you own it, but it still has to come
 	boatAt = function() return Boat.alive() and Boat.model.PrimaryPart.Position or nil end,
 	tameFish = function(at)
@@ -896,7 +935,7 @@ local function fight(now, dt, steer)
 	local vel = steer * 9 + (slack > 0 and to.Unit * math.min(slack * 7, 75) or Vector3.zero)
 	if pulling then
 		energy -= CFG.PULL_DRAIN * gear().pull * dt
-		grip -= CFG.GRIP_COST * dt
+		grip -= CFG.GRIP_COST * New.Market.stat("Grip") * dt
 		if now > reelAt then -- the reel climbs a scale as the fish gets tired
 			reelAt = now + 0.13
 			local k = 1 + math.floor((1 - math.max(energy, 0) / hooked.kind.energy) * 14)
@@ -962,7 +1001,7 @@ local function water(now, dt, pos)
 				Sound.play(hard > 0.6 and "dive" or "splash", {volume = 0.5 + hard * 0.6})
 				Weather.crown(V(pos.X, L + 0.2, pos.Z), 0.3 + hard * 0.7, 3 + hard * 3)
 			end
-			hum.WalkSpeed = CFG.SWIM
+			hum.WalkSpeed = New.swim()
 			if rig then rig:swim(true) UI.select(true) end
 		elseif inSea and dryFor > 0.22 then
 			inSea, under = false, false
@@ -982,7 +1021,7 @@ local function water(now, dt, pos)
 			Sound.play("bubbles", {volume = 1.4})
 		end
 	end
-	if hooked and tired then hum.WalkSpeed = CFG.TOW elseif wet() then hum.WalkSpeed = CFG.SWIM end
+	if hooked and tired then hum.WalkSpeed = New.swim(true) elseif wet() then hum.WalkSpeed = New.swim() end
 
 	-- strokes and bubbles
 	if wet() and rig and not Boat.riding then
@@ -1059,6 +1098,7 @@ local function hintText(target, pos)
 	if state == "below" then return "Swim where you look" end
 	if Boat.riding then return math.abs(Boat.speed) < 4 and (touch and "Steer with the stick, jump to hop out" or pad and "Left stick to sail, A to hop out" or "W A S D to sail, Space to hop out") or "" end
 	if place then return os.clock() - enterAt < 11 and place.note or "" end
+	if #bag > 0 and (New.Market.full() or not New.sold) then return New.Market.full() and "Your bag is full. Sell it at a fish stall" or "Sell your fish at the stall, there's one on every island" end
 	if rig and not usedUmbrella and not rig.held then return touch and "Tap slot 1 for your umbrella" or "Press 1 for your umbrella" end
 	for _, p in World.puddles do if p.d and p.d < 70 then return rain > 0 and "Jump into a puddle" or "Waiting for rain..." end end
 	return ""
@@ -1094,6 +1134,7 @@ local function step(dt)
 
 	local pos = hrp.Position
 	World.update(dt, now, pos, (curtain or now - enterAt < 1.5) and 900 or 60, place ~= nil and not place.wild)
+	if not place then New.Market.update(now, pos) end
 	local riding = Boat.update(dt, now, hum)
 	border(pos, now, riding)
 	if riding ~= wasRiding then

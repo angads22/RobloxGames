@@ -599,6 +599,7 @@ function UI.loading(on)
 		task.delay(0.8, function() c:Destroy() end)
 	end
 end
+UI.window = window -- for windows that live in other scripts
 UI.root, UI.gui, UI.make, UI.text, UI.ink, UI.box, UI.round, UI.edge, UI.canopy, UI.tween, UI.drop = root, gui, make, text, ink, box, round, edge, canopy, tween, drop
 
 ---------------------------------------------------------------- setters

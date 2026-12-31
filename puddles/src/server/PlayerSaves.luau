@@ -2,7 +2,7 @@
 -- Saving works as soon as the game is on Roblox. To try it in Studio too: File > Experience Settings > Security > Enable Studio Access to API Services.
 -- Prices and rewards are in ReplicatedStorage.PuddleGoods.
 local FRESH = false -- true: in Studio you start as a brand-new player every time, and nothing is kept
-local MOST = 4000 -- coins from fish and chests in ten minutes
+local MOST = 4000 -- coins from fish and chests in ten minutes. Fish count when they're caught, not when they're sold
 local EVERY = 120 -- seconds between saves. It also saves when someone leaves
 local Players, RS = game:GetService("Players"), game:GetService("ReplicatedStorage")
 local Goods = require(RS:WaitForChild("PuddleGoods"))
@@ -27,12 +27,20 @@ end
 local function tidy(d) -- a brand-new player, or an older save with whatever is missing filled in
 	d = type(d) == "table" and d or {}
 	d.coins = type(d.coins) == "number" and math.max(0, math.floor(d.coins)) or 0
-	for _, k in {"umbrellas", "boats", "isles", "done", "bag", "look"} do if type(d[k]) ~= "table" then d[k] = {} end end
+	for _, k in {"umbrellas", "boats", "isles", "done", "bag", "look", "up"} do if type(d[k]) ~= "table" then d[k] = {} end end
 	if type(d.book) ~= "table" then -- from before there was a fish book: at least what's in the bag is known
 		d.book = {}
 		for _, f in d.bag do if type(f) == "table" then note(d.book, f.name, f.kg) end end
 	end
 	for name, b in d.book do if type(b) ~= "table" or type(b.n) ~= "number" or type(b.kg) ~= "number" then d.book[name] = nil end end
+	for i = #d.bag, 1, -1 do -- no price on it: from before there was a fish stall, those were paid for when they were caught
+		local f = d.bag[i]
+		if type(f) ~= "table" or not Goods.FISH[f.name or ""] or type(f.kg) ~= "number" or type(f.worth) ~= "number" then table.remove(d.bag, i) end
+	end
+	for k, n in d.up do
+		local u = Goods.upgrade(k)
+		if not u or type(n) ~= "number" or n ~= n then d.up[k] = nil else d.up[k] = math.clamp(math.floor(n), 0, #u.costs) end
+	end
 	local first = Goods.UMBRELLAS[1].key
 	d.umbrellas[first] = true
 	if not d.umbrellas[d.umbrella or ""] then d.umbrella = first end
@@ -112,15 +120,16 @@ local function rested(p, what, gap) -- at least `gap` seconds since the last tim
 	p.last[what] = now
 	return true
 end
-local function pay(p, n) -- for what the screen says you found: there's a most you can earn in ten minutes, more than anybody makes by playing
+local function allow(p, n) -- for what the screen says you found: there's a most you can earn in ten minutes, more than anybody makes by playing
 	local now, sum = os.clock(), 0
 	for i = #p.earned, 1, -1 do
 		if now - p.earned[i][1] > 600 then table.remove(p.earned, i) else sum += p.earned[i][2] end
 	end
 	n = math.clamp(MOST - sum, 0, n)
 	if n > 0 then table.insert(p.earned, {now, n}) end
-	p.data.coins += n
+	return n
 end
+local function pay(p, n) p.data.coins += allow(p, n) end
 local function between(n, a, b) return type(n) == "number" and n >= a and n <= b end
 local function show(p, what, v) -- the others get to see it, if somebody listens (PoseServer does)
 	if Saves.shown then task.spawn(Saves.shown, p.player, what, v) end
@@ -129,12 +138,11 @@ local RULES = {}
 function RULES.catch(p, name, kg)
 	local k = type(name) == "string" and Goods.FISH[name]
 	if not k or not between(kg, k.kg[1], k.kg[2]) or not rested(p, "catch", k.energy / 45) then return end -- nobody tires a fish out faster than that
-	local bag = p.data.bag
-	pay(p, Goods.worth(k, kg))
-	table.insert(bag, 1, {name = name, kg = math.round(kg * 10) / 10})
-	if #bag > Goods.BAG then table.remove(bag) end
+	local f = {name = name, kg = math.round(kg * 10) / 10, worth = allow(p, Goods.worth(k, kg))}
+	local _, half = Goods.stow(p.data.bag, f, Goods.stat(p.data.up, "Bag"))
+	p.data.coins += half
 	show(p, "Fish", name)
-	note(p.data.book, name, bag[1].kg)
+	note(p.data.book, name, f.kg)
 	local kinds = 0
 	for known in p.data.book do if Goods.FISH[known] then kinds += 1 end end
 	for _, g in Goods.BOOK do if kinds >= g[1] and once(p, "book" .. g[1]) then p.data.coins += g[2] end end
@@ -146,6 +154,30 @@ function RULES.catch(p, name, kg)
 			p.data.job, p.data.lastJob = nil, name
 		end
 	end
+end
+function RULES.sell(p) -- everything in the bag, at a stall. There's one on every island
+	if #p.data.bag == 0 then return end
+	local there = false
+	for try = 1, 5 do
+		for _, f in workspace.World:GetChildren() do
+			local at = f:GetAttribute("Center")
+			if at and near(p, at, (f:GetAttribute("Radius") or 0) + 60, 1) then there = true break end
+		end
+		if there or try == 5 then break end
+		task.wait(0.3)
+	end
+	if not there then return end
+	local wanted = Goods.wanted(os.time())
+	for _, f in p.data.bag do p.data.coins += Goods.price(f, wanted) end
+	table.clear(p.data.bag)
+	once(p, "sold")
+end
+function RULES.upgrade(p, key) -- one step further
+	local u = type(key) == "string" and Goods.upgrade(key)
+	local cost = u and u.costs[(p.data.up[key] or 0) + 1]
+	if not cost or p.data.coins < cost then return end
+	p.data.coins -= cost
+	p.data.up[key] = (p.data.up[key] or 0) + 1
 end
 function RULES.job(p) -- take one from the board in town. You keep it until it's done
 	local town = workspace.World:FindFirstChild("Town")
@@ -192,7 +224,11 @@ function RULES.world(p, key) -- another world, the first time
 end
 function RULES.bell(p) if near(p, workspace.World.Frostbell:GetAttribute("Center"), 90) and once(p, "bell") then p.data.coins += Goods.BELL end end
 function RULES.gift(p) if once(p, "gift") then p.data.boats.Driftwood = true end end
-function RULES.tutorial(p) if once(p, "tutorial") then p.data.coins += Goods.GIFT end end
+function RULES.purse(p) if not p.data.done.tutorial and once(p, "purse") then p.data.coins += Goods.GIFT end end -- Plop's coins, halfway through the tutorial
+function RULES.tutorial(p) -- finished or skipped
+	RULES.purse(p)
+	once(p, "tutorial")
+end
 function RULES.umbrella(p, key) -- buys it if you don't have it, then puts it in your hand
 	for _, u in Goods.UMBRELLAS do
 		if u.key == key then
@@ -241,7 +277,7 @@ ask.OnServerInvoke = function(player, what, ...)
 		if not ok then warn("PlayerSaves: " .. tostring(err)) end
 	end
 	local d = p.data
-	return {coins = d.coins, umbrella = d.umbrella, umbrellas = d.umbrellas, boats = d.boats, isles = d.isles, done = d.done, bag = d.bag, book = d.book, look = d.look, job = d.job, failed = p.failed}
+	return {coins = d.coins, umbrella = d.umbrella, umbrellas = d.umbrellas, boats = d.boats, isles = d.isles, done = d.done, bag = d.bag, book = d.book, look = d.look, up = d.up, job = d.job, failed = p.failed}
 end
 function Saves.hasBoat(player, key)
 	local p = live[player]

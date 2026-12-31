@@ -35,7 +35,7 @@ else:
     local G = require(game:GetService("ReplicatedStorage").PuddleGoods)
     -- some riches the honest way: catches told to the server like the game does
     local S = require(PLAYER.PlayerScripts.PuddleSave)
-    for k = 1, 4 do S.tell("catch", "Stormray", 40) STEP(5) end print("coins", UI.root.Corner.Coins.Text)
+    for k = 1, 4 do S.tell("catch", "Stormray", 40) STEP(5) end S.tell("sell") STEP(2) print("coins", UI.root.Corner.Coins.Text)
     local PPS = game:GetService("ProximityPromptService")
     PPS.PromptTriggered:Fire(workspace.World.Town:FindFirstChild("ShopPrompt", true)) STEP(0.5) local b = UI.root.Shop.Board
     b.Thumb2.Activated:Fire() STEP(0.2) b.Buy.Activated:Fire() STEP(2) print("umbrella 2:", b.Buy.Text, "coins", UI.root.Corner.Coins.Text) b.Thumb3.Activated:Fire() STEP(0.2) print("umbrella 3:", b.Buy.Text) b.Buy.Activated:Fire() STEP(1) print(UI.root.Big.Text, b.Buy.Text) UI.closeAll()

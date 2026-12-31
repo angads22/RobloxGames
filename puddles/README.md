@@ -1,6 +1,6 @@
 # Puddles (working title)
 
-Rain fills puddles. Jump into one and you're in an upside-down underwater world. Hook a creature with your umbrella, tire it out, swim up through a puddle with it, earn coins. Buy umbrellas and boats, find 12 islands, race dolphins, fill the fish book, dive for chests and into blue holes. Plop the frog shows new players how it works.
+Rain fills puddles. Jump into one and you're in an upside-down underwater world. Hook a creature with your umbrella, tire it out, swim up through a puddle with it, sell it at a fish stall for coins. Buy umbrellas, boats and upgrades like bigger lungs, find 12 islands, race dolphins, fill the fish book, dive for chests and into blue holes. Plop the frog shows new players how it works.
 
 ## Where things live
 | | Where | In git? |
@@ -17,9 +17,9 @@ The place is on Roblox as "Untitled Experience" (place 102439007118432, private,
 | `src/client` | StarterPlayer > StarterPlayerScripts | the game itself, see below |
 | `src/build` | ServerStorage | tools that made the map. **They don't run in the game.** Running one replaces what it built, so only do that on purpose |
 
-Client scripts: `PuddleCore` (main loop, the fight, catching, buying), `PuddleUI` (everything on screen), `PuddleGuide` + `PuddlePuppet` (Plop and the tutorial), `PuddleFish`, `PuddleBoat`, `PuddleWorld` (islands, chests, hiding far things), `PuddlePortal` (seeing through puddles), `PuddleRig` (body animation), `PuddleTown` (townspeople), `PuddleLooks` (light and mood for each kind of weather and place), `PuddleWeather`, `PuddleWind`, `PuddleSound`, `PuddleSave` (talks to `PlayerSaves`), `PuddleOther` (the worlds behind the other water: Skyfall, Big Bath, Upfall, Deep Blue), `PuddleJobs` (the job board in town), `PuddleJungle` (plants the forest around you), `PuddleBeasts` (the animals and sounds in there), `PuddleGraphics` (the graphics menu), `PuddleNames` (names above the islands at sea), `PuddleChart` (the 3D map), `PuddleGear` (room for all umbrellas in the shop, their light and sparkles), `PuddleMoves` (the wheel of moves, and what you do while you stand around), `PuddlePlayers` (moves the other players), `PuddleSea` (life out at sea), `PuddleBook` (the fish book).
+Client scripts: `PuddleCore` (main loop, the fight, catching, buying), `PuddleUI` (everything on screen), `PuddleGuide` + `PuddlePuppet` (Plop and the tutorial), `PuddleMarket` (fish stalls and upgrades), `PuddleFish`, `PuddleBoat`, `PuddleWorld` (islands, chests, hiding far things), `PuddlePortal` (seeing through puddles), `PuddleRig` (body animation), `PuddleTown` (townspeople), `PuddleLooks` (light and mood for each kind of weather and place), `PuddleWeather`, `PuddleWind`, `PuddleSound`, `PuddleSave` (talks to `PlayerSaves`), `PuddleOther` (the worlds behind the other water: Skyfall, Big Bath, Upfall, Deep Blue), `PuddleJobs` (the job board in town), `PuddleJungle` (plants the forest around you), `PuddleBeasts` (the animals and sounds in there), `PuddleGraphics` (the graphics menu), `PuddleNames` (names above the islands at sea), `PuddleChart` (the 3D map), `PuddleGear` (room for all umbrellas in the shop, their light and sparkles), `PuddleMoves` (the wheel of moves, and what you do while you stand around), `PuddlePlayers` (moves the other players), `PuddleSea` (life out at sea), `PuddleBook` (the fish book).
 
-Keys: 1 umbrella, E for doors, wells and shops, F at a dock, M map, J fish book, B moves, G graphics, H horn (in the boat).
+Keys: 1 umbrella, E for doors, wells and shops, F at a dock, M map, J fish book, U upgrades, B moves, G graphics, H horn (in the boat).
 
 `WorldOther` builds those worlds, the ways in and the job board: `require(game.ServerStorage.WorldOther:Clone()).all()`, or only `.ways()` or `.board()`.
 
@@ -61,6 +61,9 @@ Moving one part in a viewport frame draws everything in it again, so what moves 
 
 ## Umbrellas, moves and the fish book
 - **12 umbrellas** (`UMBRELLAS` in `PuddleGoods`). `WorldBrollies` builds all but the first three: `require(game.ServerStorage.WorldBrollies:Clone()).all()`. A new one is a row in `PuddleGoods` plus a function in there. Three of the dear ones glow or sparkle (`fx`).
+- **Selling.** A catch goes into your bag with its price on it and pays once you sell it. Every island in the main ocean has a stall near the dock (E), it buys the whole bag. One kind of fish pays double, a new one every day at midnight UTC. If the bag is full the cheapest fish goes for half. `PuddleMarket` builds the stalls on your own screen on a free, flat spot, so they aren't in the place file. The one at home sells umbrellas, too. The most you can earn in ten minutes counts when you catch, not when you sell.
+- **Upgrades** (U): lungs, fins, strong hands, a bigger bag, quick boots and better bait, five steps each. Names, prices and steps are in `UPGRADES` in `PuddleGoods`. The keys are saved, never change them.
+- **The tutorial** goes on after the first catch: sell it, get 100 coins from Plop, buy an umbrella, buy an upgrade, hop in the boat, open the map. Without enough coins for a step he goes on. Skipping gives the same boat and coins.
 - **Nine moves** on the wheel, small ones when you stand around, a shake after a swim, and the fish you caught held up high. `PuddleMoves` adds them right after `PuddleRig` has moved the body. The people in town answer when you wave, cheer or dance (`PuddleTown`).
 - **The fish book** knows all 28 kinds: how many you caught, the heaviest one, and where the missing ones live. `PlayerSaves` counts, `BOOK` in `PuddleGoods` has the rewards.
 
@@ -87,7 +90,7 @@ Key G, or the round button next to the map: Auto, Low, Medium, High, Ultra, or y
 1. Say in your `agents/` file which script you're taking (see `CLAUDE.md` at the top of the repo).
 2. Check that Studio and git match: run `tools/studio_checks.luau` in Studio's edit mode (command bar or your Studio tool), save what it prints as a text file, then `python3 tools/check.py that_file.txt`. If something differs, find out who changed it before you overwrite anything.
 3. Change it in both places, `HANDOFF.md` has the steps for Studio. `default.project.json` is there for Rojo, set to leave everything it doesn't know alone. Nobody has tried it yet, so look at what it wants to change before you accept.
-4. `pip install lupa` once, then `tests/all.sh` (about 3 minutes, plays the tutorial, shop, boats, water portals, jungle, graphics menu, job board, names and map, umbrellas, moves, other players, life at sea, fish book and saving without Studio). Then a real playtest in Studio: this stand-in can't see looks, sound or real physics.
+4. `pip install lupa` once, then `tests/all.sh` (about 3 minutes, plays the tutorial, shop, boats, water portals, jungle, graphics menu, job board, names and map, umbrellas, selling and upgrades, moves, other players, life at sea, fish book and saving without Studio). Then a real playtest in Studio: this stand-in can't see looks, sound or real physics.
 5. Check again as in step 2, commit, push.
 
 ## Saving

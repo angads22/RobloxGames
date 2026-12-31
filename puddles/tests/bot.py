@@ -2,6 +2,7 @@ from play1 import *
 x('''
 local V = Vector3.new
 LOGS = {}
+Market = require(PLAYER.PlayerScripts.PuddleMarket)
 local last = {}
 function note(k, v) v = tostring(v) if last[k] ~= v then last[k] = v LOGS[#LOGS + 1] = ("%6.1f  %s: %s"):format(os.clock(), k, v) end end
 local api -- find the game's own state through the guide
@@ -39,7 +40,19 @@ function BOTSTEP(pullOn)
 	end
 	pull(false)
 	local go
-	if h:match("Press E") or h:match("Walk up") then
+	local PPS, stall = game:GetService("ProximityPromptService"), Market.isles.Home
+	local function every() if os.clock() > (ACTAT or 0) then ACTAT = os.clock() + 0.8 return true end end -- as quick as a person
+	if h:match("at the stall to sell") then
+		go = stall.stand if flat(go, pos) < 3 and every() then PPS.PromptTriggered:Fire(stall.sell) end
+	elseif h:match("buy one you like") then
+		go = stall.rack
+		if flat(go, pos) < 3 and every() then
+			if UI.anyOpen() ~= "Shop" then PPS.PromptTriggered:Fire(stall.shop) else local b = UI.root.Shop.Board b.Thumb2.Activated:Fire() b.Buy.Activated:Fire() end
+		end
+	elseif h:match("buy an upgrade") then
+		if every() then if UI.anyOpen() ~= "Upgrades" then act.Upgrades.Pressed:Fire() else UI.root.Upgrades.Board.Lungs.Buy.Activated:Fire() end end
+	elseif h:match("for the map") then if every() then act.Map.Pressed:Fire() end
+	elseif h:match("Press E") or h:match("Walk up") then
 		local b = workspace.Fleet:GetChildren()[1]
 		if b then
 			if flat(b.Seat.Position, pos) < 19 then

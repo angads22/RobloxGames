@@ -1,8 +1,7 @@
 -- Fish, umbrellas and rewards. Your screen shows them, the server keeps count with them, so both read this one list.
 local rgb = Color3.fromRGB
 local G = {}
-G.ISLAND, G.WORLD, G.BELL, G.GIFT = 10, 20, 25, 15 -- coins for finding an island / another world / ringing the bell / finishing or skipping the tutorial
-G.BAG = 7 -- how many catches you carry around
+G.ISLAND, G.WORLD, G.BELL, G.GIFT = 10, 20, 25, 100 -- coins for finding an island / another world / ringing the bell / from Plop in the tutorial (enough for the Reef Umbrella and the first Big Lungs), also if you skip it
 G.DRIFT = {Bottle = 5, Duck = 8, Crate = 10, Barrel = 12, Chest = 40} -- what floats at sea (PuddleSea) and what you get for it
 G.WHALE = 25 -- for meeting the whale the first time
 G.MOVES = {"Wave", "Cheer", "Dance", "Robot", "Flip", "Twirl", "Sit", "Nap", "Flop"} -- the wheel, in this order (PuddleMoves). The others only get to see what's in here
@@ -85,5 +84,28 @@ G.JOBS = {
 	{fish = "Kitefin", n = 1, where = "up in the Skyfall"},
 	{fish = "Soapfin", n = 2, where = "in the Big Bath"},
 }
+-- what you can make better about yourself (PuddleMarket shows them, key U). steps: what it is at the start, then after each time you buy it. The keys are saved: never change them
+G.UPGRADES = {
+	{key = "Lungs", name = "Big Lungs", pic = "air", costs = {30, 80, 180, 400, 800}, steps = {0, 8, 16, 24, 32, 40}, says = function(v) return ("+%d s of breath"):format(v) end},
+	{key = "Fins", name = "Fins", pic = "fins", costs = {40, 100, 220, 450, 900}, steps = {1, 1.06, 1.12, 1.18, 1.24, 1.3}, says = function(v) return ("Swim %d%% faster"):format(math.round(v * 100 - 100)) end},
+	{key = "Grip", name = "Strong Hands", pic = "pull", costs = {40, 100, 220, 450, 900}, steps = {1, 0.93, 0.86, 0.8, 0.74, 0.68}, says = function(v) return ("Tire %d%% slower"):format(math.round(100 - v * 100)) end},
+	{key = "Bag", name = "Bigger Bag", pic = "bag", costs = {25, 70, 160, 350, 700}, steps = {7, 10, 13, 16, 20, 24}, says = function(v) return ("Room for %d fish"):format(v) end},
+	{key = "Boots", name = "Quick Boots", pic = "boots", costs = {30, 80, 170, 350, 700}, steps = {1, 1.06, 1.12, 1.18, 1.24, 1.3}, says = function(v) return ("Walk %d%% faster"):format(math.round(v * 100 - 100)) end},
+	{key = "Bait", name = "Tasty Bait", pic = "bait", costs = {60, 150, 300, 600, 1200}, steps = {0, 0.25, 0.5, 0.8, 1.2, 1.7}, says = function(v) return ("Big ones %d%% more often"):format(math.round((1 - 0.5 ^ (1 + v)) * 200 - 100)) end},
+}
+function G.upgrade(key) for _, u in G.UPGRADES do if u.key == key then return u end end end
+function G.stat(up, key) return G.upgrade(key).steps[(up[key] or 0) + 1] end -- up: how often you bought each one
+
+-- selling. A fish in the bag: {name, kg, worth}. The bag has the newest one first
+function G.wanted(time) return G.JOBS[time // 86400 % #G.JOBS + 1].fish end -- the fish of the day, it pays double. A new one at midnight UTC, the same for everybody
+function G.price(f, wanted) return f.worth * (f.name == wanted and 2 or 1) end
+function G.stow(bag, f, room) -- puts it in. No room left: the cheapest one goes for half the price, and you get that fish back from here
+	table.insert(bag, 1, f)
+	if #bag <= room then return nil, 0 end
+	local worst = 1
+	for i, o in bag do if o.worth <= bag[worst].worth then worst = i end end
+	local out = table.remove(bag, worst)
+	return out, out.worth // 2
+end
 for _, j in G.JOBS do j.pay = math.max(15, math.round(G.FISH[j.fish].value * j.n * 0.16) * 5) end
 return G

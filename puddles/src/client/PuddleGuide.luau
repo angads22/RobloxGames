@@ -10,11 +10,17 @@ local STEP = {
 	hook = {"Hook THAT one!", "fish", nag = {"Point at the fish!", "Click it! Hold!"}, key = "Point at the fish and hold click", touch = "Hold the big button", pad = "Hold R2"},
 	pull = {"PULL! Hold on!", "pull", nag = {"Hold to pull!", "Pull, then rest!"}, key = "Hold click to pull, let go to rest", touch = "Hold to pull, let go to rest", pad = "Hold R2 to pull, let go to rest"},
 	up = {"Now UP! Swim!", "up", nag = {"Into the light!", "Up, up, UP!"}, key = "Look up and hold W", touch = "Look up and swim", pad = "Look up and swim"},
+	sell = {"Sell your fish!", "coin", nag = {"To the stall!", "Fish for coins!"}, key = "Press E at the stall to sell", touch = "Tap Sell fish at the stall", pad = "Press X at the stall to sell"},
+	buy = {"Buy an umbrella!", "reef", nag = {"Pick a NEW one!", "Over here!"}, key = "Press E, then buy one you like", touch = "Tap Umbrellas, then buy one you like", pad = "Press X, then buy one you like"},
+	better = {"Now get STRONGER!", "air", nag = {"Big Lungs! Dive longer!", "The green arrow!"}, key = "Press U and buy an upgrade", touch = "Tap the green arrow and buy an upgrade", pad = "Press D-pad up and buy an upgrade"},
+	map = {"Look at your MAP!", "town", nag = {"So many islands!"}, key = "Press M for the map", touch = "Tap the map button", pad = "Press D-pad down for the map"},
 	boat = {"I've got a surprise!", "boat", nag = {"This way!", "To the dock!"}},
 	hop = {"This one's YOURS!", "boat", nag = {"Hop in!", "Take a seat!"}, key = "Press E to hop in", touch = "Tap Hop in", pad = "Press X to hop in"},
 }
 local CHEER = {"Nice!", "Ha! YES!", "Look at you go!", "Splish splash!", "Ribbit! YES!"}
 local CAUGHT = {"You GOT one!", "fish"}
+local PURSE = {"Coins from ME!", "coin"}
+local LATER = {"Upgrades? Save up!", "air"}
 local TOWN = {"See that TOWN? Go!", "town"}
 local BYE = {"Bye bye!", "frog"}
 local WAIT_UP = "Come on!"
@@ -22,11 +28,15 @@ local NOPE = {far = "Wait! Other way!", sea = "Wrong water, silly!", rest = "Let
 local BONK = {"Ouch! Bonk!", "Mind the rocks!"}
 local TICKLE = {"Ribbit! Hehe!", "Hey! My hat!", "Boop!"}
 
-local ORDER = {"umbrella", "puddle", "splash", "fish", "pull", "up", "boat"} -- the seven little pictures
-local GIFT = require(game:GetService("ReplicatedStorage"):WaitForChild("PuddleGoods")).GIFT -- coins, whether you finish or skip
+local ORDER = {"umbrella", "puddle", "splash", "fish", "pull", "up", "coin", "reef", "air", "boat", "town"} -- the little pictures
+local Goods = require(game:GetService("ReplicatedStorage"):WaitForChild("PuddleGoods"))
+local GIFT = Goods.GIFT -- coins, whether you finish or skip
+local CHEAP, FIRST = math.huge, math.huge -- the cheapest umbrella and the cheapest upgrade: without the coins for it he goes on to the next thing
+for _, u in Goods.UMBRELLAS do if u.price > 0 then CHEAP = math.min(CHEAP, u.price) end end
+for _, u in Goods.UPGRADES do FIRST = math.min(FIRST, u.costs[1]) end
 
 ---------------------------------------------------------------- the guide
-local G = {active = false, hint = nil, finished = false}
+local G = {free = false, active = false, hint = nil, finished = false}
 local RunService, UIS, Tween = game:GetService("RunService"), game:GetService("UserInputService"), game:GetService("TweenService")
 local Puppet = require(script.Parent:WaitForChild("PuddlePuppet"))
 local UI = require(script.Parent:WaitForChild("PuddleUI"))
@@ -39,7 +49,9 @@ local api, plop, bubble, lean, spoken, skipped, skipButton
 local ticks, stage = {}, 0
 
 local function flat(a, b) return ((a - b) * V(1, 0, 1)).Magnitude end
-local function me() local h = api.hrp() return h and h.Position end
+local was = Vector3.zero
+local function me() local h = api.hrp() was = h and h.Position or was return h and was end
+local function body() return me() or was end -- also right after you died: where you were
 local function pick(list) return list[rng:NextInteger(1, #list)] end
 local function wait(t) -- stops early when you skip
 	local stop = os.clock() + t
@@ -105,7 +117,7 @@ local function drawArrows(now)
 end
 
 ---------------------------------------------------------------- screen bits: progress, skip
-local row = UI.make("Frame", {Name = "Progress", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(7 * 52, 48), BackgroundTransparency = 1, Visible = false}, UI.root)
+local row = UI.make("Frame", {Name = "Progress", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(#ORDER * 52, 48), BackgroundTransparency = 1, Visible = false}, UI.root)
 local function buildRow(list)
 	row:ClearAllChildren()
 	table.clear(ticks)
@@ -338,7 +350,7 @@ end
 local function beside(dist, side, up) -- a spot near you when swimming
 	local cam = workspace.CurrentCamera.CFrame
 	local look = (cam.LookVector * V(1, 0, 1)).Unit
-	return me() + look * dist + cam.RightVector * side + V(0, up, 0)
+	return body() + look * dist + cam.RightVector * side + V(0, up, 0)
 end
 
 ---------------------------------------------------------------- first visit
@@ -348,7 +360,7 @@ local function story()
 	for _, p in World.puddles do if p.isle == home and p.n == 1 then pud = p end end
 	local rim = pud.up.Position
 
-	local at = me()
+	local at = body()
 	local cam = workspace.CurrentCamera.CFrame
 	local look = (cam.LookVector * V(1, 0, 1)).Unit
 	local spot = at + look * 9 + cam.RightVector * 3
@@ -365,7 +377,7 @@ local function story()
 	plop.goal = spot
 	for _ = 1, 40 do if flat(plop.pos, spot) < 2 or not wait(0.05) then break end end
 	plop.goal = nil
-	plop:turn(me())
+	plop:turn(body())
 	plop.gesture = "wave"
 	if not wait(1) then return end
 	plop.gesture = "idle"
@@ -378,7 +390,7 @@ local function story()
 	mark(2)
 	api.noDive(false)
 	local below = function() return api.state() == "below" end
-	local side = (me() - rim) * V(1, 0, 1)
+	local side = (body() - rim) * V(1, 0, 1)
 	local edge = rim + CFrame.Angles(0, math.rad(148), 0) * side.Unit * (pud.up:GetAttribute("Radius") + 2.8) -- far side, so you see him when you look at the puddle
 	local go = lead(edge)
 	if not run("follow", {goal = function() return rim end, tick = go, done = function() return below() or me() ~= nil and flat(me(), rim) < 13 end}) then return end
@@ -426,9 +438,9 @@ local function story()
 		plop.gesture = (plop.pos - out).Magnitude < 16 and "cheer" or "idle"
 	end}) then return end
 
-	-- back on land: the catch, then the boat
+	-- back on land: the catch, what you can do with it, then the boat
 	if not wait(0.25) then return end
-	local p = me()
+	local p = body()
 	local by = p + V(-4, 0, 4)
 	arrive(V(by.X, Puppet.ground(by, 6), by.Z), false)
 	api.noDive(true)
@@ -436,8 +448,46 @@ local function story()
 	say(CAUGHT[1], CAUGHT[2])
 	Sound.tune({0, 4, 7, 12, 16}, 0.08)
 	if not wait(1.5) then return end
-	mark(7)
 	plop.gesture = "idle"
+	UI.focus(false) -- from here on your coins and your bag matter
+	api.openStall()
+	for _ = 1, 40 do if api.stall() or not wait(0.1) then break end end
+	if skipped then return end
+	local stall = api.stall()
+	if stall then
+		mark(7)
+		local mine = (stall.cf * C(4.6, 0, -4.4)).Position
+		if not run("sell", {goal = function() return stall.stand end, done = function() return api.fish() == 0 end, tick = lead(mine, 18)}) then return end
+		if not cheer(1) then return end
+	end
+	if api.purse() then
+		say(PURSE[1], PURSE[2])
+		UI.shout("+" .. GIFT .. " coins", UI.COIN)
+		Sound.tune({0, 4, 7, 12, 16, 19}, 0.08)
+		if not wait(1.8) then return end
+	end
+	if stall and stall.rack then
+		mark(8)
+		if not run("buy", {goal = function() return stall.rack end, done = function() return api.fancy() or api.coins() < CHEAP end, tick = lead((stall.cf * C(6.4, 0, -4.6)).Position, 18)}) then return end
+		if api.fancy() and not cheer(1.2) then return end
+		UI.closeAll()
+	end
+	mark(9)
+	if not api.better() and api.coins() < FIRST then
+		say(LATER[1], LATER[2])
+		api.pulse(true)
+		local ok = wait(2.6)
+		api.pulse(false)
+		if not ok then return end
+	else
+		api.pulse(true)
+		local ok = run("better", {done = function() return api.better() or api.coins() < FIRST end, tick = function(_, q) plop.goal, plop.watch = nil, q plop:turn(q) end})
+		api.pulse(false)
+		if not ok or not cheer(1.2) then return end
+		UI.closeAll()
+	end
+	mark(10)
+	p = body()
 	api.gift(true)
 	local pier = home.dock:GetAttribute("Stand")
 	local perch = pier + ((pier - p) * V(1, 0, 1)).Unit * 5 -- he waits a little further on, so you don't stand in each other
@@ -447,8 +497,12 @@ local function story()
 		if api.boatAt() then plop:turn(api.boatAt()) end
 		plop.gesture, plop.watch = "point", q
 	end}) then return end
-	mark(8)
-	api.coins(GIFT)
+	mark(11)
+	G.free = true -- the map opens now
+	local till = os.clock() + 12 -- nobody has to look at it
+	if not run("map", {done = function() return UI.anyOpen() == "Map" or os.clock() > till end}) then return end
+	mark(12)
+	api.finish()
 	Sound.tune({0, 4, 7, 12, 16, 19}, 0.08)
 	plop.gesture = "point"
 	say(TOWN[1], TOWN[2])
@@ -481,7 +535,8 @@ local function begin(list, what)
 		UI.pulse(false)
 		api.noDive(false)
 		api.noShops(false)
-		G.active = false
+		G.active, G.free = false, false
+		api.pulse(false)
 		api.calm(false)
 		G.over(what == story and ok and r == true)
 	end)
@@ -491,9 +546,10 @@ function G.over(finished)
 		G.finished = true
 		UI.focus(false)
 		if not finished then -- skipping must not hurt: same boat, same coins
+			local new = api.purse()
 			api.gift(false)
-			api.coins(GIFT)
-			UI.shout("You got a boat and " .. GIFT .. " coins!")
+			api.finish()
+			UI.shout(new and "You got a boat and " .. GIFT .. " coins!" or "You got a boat!")
 		end
 	end
 end

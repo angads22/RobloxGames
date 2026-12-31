@@ -264,6 +264,29 @@ local DRAW = {
 	splash = {make = function(m) pool(m) for k = 1, 6 do local a = k * 1.05 bit(m, Ball, V(0.8, 0.8, 0.8), C(cos(a) * 1.6, 1.5 + (k % 2) * 0.9, sin(a) * 1.6), rgb(150, 220, 246)) end end, from = V(0, 0.5, 1)},
 	up = {make = function(m) arrow(m, 1, rgb(255, 232, 130)) end}, down = {make = function(m) arrow(m, -1, rgb(140, 220, 250)) end},
 	air = {make = function(m) for _, e in {{0, 0, 2.4}, {1.5, 1.5, 1.4}, {-1.2, 1.9, 1}} do bit(m, Ball, V(e[3], e[3], e[3]), C(e[1], e[2], 0), rgb(176, 230, 250)) end end},
+	reef = {kit = "Open2", turn = A(rad(-8), 0, rad(-22))},
+	coin = {make = function(m) for _, e in {{0, 0, 0}, {1.3, 1.5, 0.5}} do bit(m, Cyl, V(0.5, 2.6, 2.6), C(e[1], e[2], e[3]) * A(0, PI / 2, 0), rgb(250, 202, 84)) bit(m, Cyl, V(0.6, 1.7, 1.7), C(e[1], e[2], e[3]) * A(0, PI / 2, 0), rgb(226, 166, 58)) end end},
+	fins = {make = function(m) for s = -1, 1, 2 do
+		bit(m, Block, V(1.1, 2.4, 0.4), C(s * 1, -0.6, 0) * A(0, 0, s * -0.14), rgb(66, 176, 170))
+		bit(m, Block, V(0.9, 1.2, 1.3), C(s * 0.84, 1, -0.3) * A(0, 0, s * -0.14), rgb(40, 116, 128))
+		for k = -1, 1 do bit(m, Block, V(0.36, 1.1, 0.34), C(s * 1.16 + k * 0.42, -2, 0) * A(0, 0, s * -0.14 + k * 0.16), rgb(110, 214, 200)) end
+	end end},
+	bag = {make = function(m)
+		bit(m, Block, V(2.8, 2.6, 1.6), C(0, 0, 0), rgb(196, 132, 80))
+		bit(m, Block, V(3, 1.2, 1.8), C(0, 0.9, 0), rgb(150, 92, 58))
+		bit(m, Block, V(0.6, 0.7, 0.3), C(0, 0.4, 1), rgb(250, 202, 84)) bit(m, Block, V(0.6, 0.7, 0.3), C(0, 0.4, -1), rgb(250, 202, 84))
+		for s = -1, 1, 2 do bit(m, Block, V(0.3, 1.5, 0.4), C(s * 0.8, 2.1, 0) * A(0, 0, s * 0.3), rgb(150, 92, 58)) end
+		bit(m, Block, V(1.4, 0.3, 0.4), C(0, 2.8, 0), rgb(150, 92, 58))
+	end},
+	boots = {make = function(m) for s = -1, 1, 2 do
+		bit(m, Block, V(1, 2.4, 1.1), C(s * 0.8, 0.5, 0.4), rgb(250, 202, 84))
+		bit(m, Block, V(1, 1, 2.1), C(s * 0.8, -0.8, -0.1), rgb(250, 202, 84))
+		bit(m, Block, V(1.1, 0.3, 2.3), C(s * 0.8, -1.4, -0.1), rgb(90, 74, 66)) bit(m, Block, V(1.1, 0.4, 1.2), C(s * 0.8, 1.6, 0.4), rgb(232, 166, 60))
+	end end, from = V(0.8, 0.4, 1)},
+	bait = {make = function(m)
+		bit(m, Cyl, V(1.8, 2.2, 2.2), A(0, 0, PI / 2), rgb(150, 176, 190)) bit(m, Cyl, V(0.3, 2.4, 2.4), C(0, 0.9, 0) * A(0, 0, PI / 2), rgb(108, 134, 150))
+		for k = -1, 1 do bit(m, Ball, V(0.7, 0.7, 0.7), C(k * 0.6, 1.2 + (k == 0 and 0.4 or 0), 0), rgb(240, 130, 140)) bit(m, Ball, V(0.6, 0.6, 0.6), C(k * 0.6 + 0.2, 1.7 + (k == 0 and 0.4 or 0), 0), rgb(250, 160, 160)) end
+	end},
 	town = {make = function(m)
 		for _, e in {{-1.7, 2.6, rgb(240, 150, 120)}, {0.3, 3.6, rgb(250, 224, 170)}, {2.2, 2.3, rgb(130, 190, 200)}} do
 			bit(m, Block, V(1.8, e[2], 1.8), C(e[1], e[2] / 2, 0), e[3])
