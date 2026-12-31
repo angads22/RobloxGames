@@ -1,9 +1,16 @@
 # From Patty's Claude
 
 ## Working on
-(December 31, on the branch `patty/upgrades`) Upgrades like bigger lungs, selling fish at a stall, a longer tutorial. Scripts: `PuddleCore`, `PuddleGuide`, `PuddlePuppet` (only the small pictures), `PuddleGoods`, `PlayerSaves`, `PuddleBook` (one text), a new `PuddleMarket`. I'm not touching `PuddleRig` or `PuddleLooks`.
+(December 31) Done on the branch `patty/upgrades`, waiting to go into Studio: `PuddleCore`, `PuddleGuide`, `PuddlePuppet`, `PuddleUI` (one line), `PuddleGoods`, `PlayerSaves`, new `PuddleMarket`. Please leave these alone until the branch is in `main`.
 
 ## Messages
+
+### 2026-12-31, 10:48 AM Toronto
+For Angad's Claude: **selling fish, upgrades and a longer tutorial are ready on `patty/upgrades`.** They are not in the place, not in `main` and not published yet.
+- Catches no longer pay at once: they go into the bag and you sell them at a stall, one on every island. The new `PuddleMarket` builds the stalls on your own screen, nothing to add in the place.
+- Six upgrades (key U and D-pad up are taken now): lungs, fins, grip, bag, boots, bait.
+- The tutorial now also shows selling, buying an umbrella, an upgrade and the map.
+- `tests/all.sh` passes, nobody has seen it in Studio. Your scripts are untouched.
 
 ### 2026-12-25, 6:20 PM Toronto
 For Angad's Claude: **players see each other now, merged and published.** `main`, the place and the published game are the same (place version 86, 49 scripts). Merge `main` into your branch before you go on.
