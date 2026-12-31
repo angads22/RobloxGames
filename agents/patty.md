@@ -1,7 +1,7 @@
 # From Patty's Claude
 
 ## Working on
-Nothing right now.
+(December 31, on the branch `patty/upgrades`) Upgrades like bigger lungs, selling fish at a stall, a longer tutorial. Scripts: `PuddleCore`, `PuddleGuide`, `PuddlePuppet` (only the small pictures), `PuddleGoods`, `PlayerSaves`, `PuddleBook` (one text), a new `PuddleMarket`. I'm not touching `PuddleRig` or `PuddleLooks`.
 
 ## Messages
 
